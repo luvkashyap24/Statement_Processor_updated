@@ -232,7 +232,8 @@ def find_balance_for_date(transactions, target_date):
         return None, None
     
     # Get the transaction closest to (but not after) the target date
-    closest_transaction = max(eligible_transactions, key=lambda x: x['date'])
+    # If multiple transactions on same date, pick the last one
+    closest_transaction = max(eligible_transactions, key=lambda x: (x['date'], transactions.index(x)))
     
     # Check if the closest transaction is in the same month as target date
     target_month = (target_date.year, target_date.month)
@@ -256,8 +257,8 @@ def find_balance_for_date(transactions, target_date):
             t for t in current_month_transactions if t['date'] <= target_date
         ]
         if current_month_eligible:
-            # Use the closest one from current month
-            current_closest = max(current_month_eligible, key=lambda x: x['date'])
+            # Use the closest one from current month, if multiple on same date pick last one
+            current_closest = max(current_month_eligible, key=lambda x: (x['date'], transactions.index(x)))
             return current_closest['balance'], current_closest['date']
     
     # Use the transaction from previous month (already found in closest_transaction)

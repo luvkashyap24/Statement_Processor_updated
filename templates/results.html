@@ -95,7 +95,7 @@
                         <p class="mb-0">Target Dates</p>
                     </div>
                     <div class="col-md-3">
-                        <h4>{% set all_balances = [] %}{% for month_data in balance_records.values() %}{% for balance_info in month_data.balances.values() %}{% set _ = all_balances.append(balance_info.balance) %}{% endfor %}{% endfor %}{% if all_balances %}${{ "%.2f"|format(all_balances|max) }}{% else %}$0.00{% endif %}</h4>
+                        <h4>{% set all_balances = [] %}{% for month_data in balance_records.values() %}{% for balance_info in month_data.balances.values() %}{% set _ = all_balances.append(balance_info.balance) %}{% endfor %}{% endfor %}{% if all_balances %}₹{{ "%.2f"|format(all_balances|max) }}{% else %}₹0.00{% endif %}</h4>
                         <p class="mb-0">Highest Balance</p>
                     </div>
                 </div>
@@ -133,7 +133,7 @@
                                                 <td>{{ balance_info.actual_date }}</td>
                                                 <td class="text-end">
                                                     <span class="{{ 'balance-positive' if balance_info.balance >= 0 else 'balance-negative' }}">
-                                                        ${{ "%.2f"|format(balance_info.balance) }}
+                                                        ₹{{ "%.2f"|format(balance_info.balance) }}
                                                     </span>
                                                 </td>
                                             {% else %}
