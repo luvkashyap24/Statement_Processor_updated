@@ -42,6 +42,13 @@ def init_database():
         )
     ''')
     
+    # Add credit_amount column to existing databases if it doesn't exist
+    try:
+        cursor.execute("SELECT credit_amount FROM balance_records LIMIT 1")
+    except sqlite3.OperationalError:
+        # Column doesn't exist, add it
+        cursor.execute("ALTER TABLE balance_records ADD COLUMN credit_amount REAL DEFAULT 0")
+    
     conn.commit()
     conn.close()
 
@@ -64,8 +71,8 @@ def parse_pdf_content(file_path):
                             # Analyze headers to map columns
                             header_mapping = analyze_table_headers(table[0])
                             
-                            # Only process if we can identify a debit column
-                            if header_mapping.get('debit_col') is not None:
+                            # Process if we can identify debit OR credit column
+                            if header_mapping.get('debit_col') is not None or header_mapping.get('credit_col') is not None:
                                 for row in table[1:]:  # Skip header row
                                     if row and len(row) >= 2:
                                         parsed_row = parse_transaction_row_with_headers(row, header_mapping)
@@ -251,7 +258,7 @@ def parse_transaction_line(line):
         if not parsed_date:
             return None
         
-        # Prioritize debit patterns over balance patterns
+        # Define patterns for both debit and credit amounts
         debit_patterns = [
             r'[Dd]ebit[:\s]*[\₹\$]?[\d,]+\.\d{2}',     # Debit: 1,234.56
             r'[Dd][Rr][:\s]*[\₹\$]?[\d,]+\.\d{2}',     # DR: 1,234.56  
@@ -260,14 +267,18 @@ def parse_transaction_line(line):
             r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Dd]ebit',      # 1,234.56 Debit
         ]
         
-        # Skip lines that clearly indicate balance/credit without debit context
-        if re.search(r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
-            return None
-        if re.search(r'[Cc]redit[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
-            return None
+        credit_patterns = [
+            r'[Cc]redit[:\s]*[\₹\$]?[\d,]+\.\d{2}',    # Credit: 1,234.56
+            r'[Cc][Rr][:\s]*[\₹\$]?[\d,]+\.\d{2}',     # CR: 1,234.56  
+            r'[Dd]eposit[:\s]*[\₹\$]?[\d,]+\.\d{2}',   # Deposit: 1,234.56
+            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Cc][Rr]',      # 1,234.56 CR (Credit)
+            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Cc]redit',     # 1,234.56 Credit
+        ]
         
-        # Find debit amount in line
+        # Try to find debit amount in line
         balance = None
+        credit_amount = None
+        
         for pattern in debit_patterns:
             balance_match = re.search(pattern, line)
             if balance_match:
