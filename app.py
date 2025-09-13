@@ -91,17 +91,49 @@ def parse_pdf_content(file_path):
 def parse_transaction_row(row):
     """Parse a table row to extract transaction data."""
     try:
-        # Common bank statement formats have date in first column, balance in last
+        # Try to find date in first column
         date_str = str(row[0]).strip() if row[0] else ""
-        balance_str = str(row[-1]).strip() if row[-1] else ""
-        
-        # Try to parse date
         parsed_date = parse_date_string(date_str)
         if not parsed_date:
             return None
         
-        # Try to parse balance
-        balance = parse_balance_string(balance_str)
+        # Look for balance column (prioritize balance over debit/credit)
+        balance = None
+        balance_str = ""
+        
+        # Check each column for balance indicators, prioritizing balance columns
+        for i, cell in enumerate(row):
+            if cell is None:
+                continue
+            cell_str = str(cell).strip().upper()
+            
+            # Skip if it's clearly a debit indicator without balance context
+            if any(indicator in cell_str for indicator in ['DEBIT', 'DR ONLY', 'WITHDRAWAL']) and 'BALANCE' not in cell_str:
+                continue
+                
+            # Look for balance indicators or numerical values that could be balance
+            if any(indicator in cell_str for indicator in ['BALANCE', 'BAL', 'CLOSING']):
+                balance_str = str(cell).strip()
+                balance = parse_balance_string(balance_str)
+                if balance is not None:
+                    break
+        
+        # If no clear balance column found, check the last few columns (but avoid clear debit columns)
+        if balance is None:
+            for i in range(len(row) - 1, max(0, len(row) - 4), -1):  # Check last 3 columns
+                if row[i] is None:
+                    continue
+                cell_str = str(row[i]).strip().upper()
+                
+                # Skip if it contains debit indicators
+                if any(indicator in cell_str for indicator in ['DEBIT', 'DR ONLY', 'WITHDRAWAL', 'OUT']) and 'BALANCE' not in cell_str:
+                    continue
+                    
+                balance_str = str(row[i]).strip()
+                balance = parse_balance_string(balance_str)
+                if balance is not None:
+                    break
+        
         if balance is None:
             return None
         
@@ -125,12 +157,6 @@ def parse_transaction_line(line):
             r'\d{1,2}\s+\w+\s+\d{4}',  # DD Month YYYY
         ]
         
-        balance_patterns = [
-            r'[\$]?[\d,]+\.\d{2}',      # $1,234.56 or 1,234.56
-            r'[\d,]+\.\d{2}[\s]*[Cc][Rr]?',  # 1,234.56 CR
-            r'[\d,]+\.\d{2}[\s]*[Dd][Rr]?',  # 1,234.56 DR
-        ]
-        
         # Find date in line
         parsed_date = None
         for pattern in date_patterns:
@@ -143,14 +169,30 @@ def parse_transaction_line(line):
         if not parsed_date:
             return None
         
+        # Prioritize balance patterns over debit patterns
+        balance_patterns = [
+            r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.\d{2}',  # Balance: 1,234.56
+            r'[Bb]al[:\s]*[\₹\$]?[\d,]+\.\d{2}',      # Bal: 1,234.56  
+            r'[Cc]losing[:\s]*[\₹\$]?[\d,]+\.\d{2}',  # Closing: 1,234.56
+            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Cc][Rr]',     # 1,234.56 CR (Credit/Balance)
+            r'[\₹\$]?[\d,]+\.\d{2}(?![\s]*[Dd][Rr])',  # 1,234.56 (but not followed by DR)
+        ]
+        
+        # Skip lines that clearly indicate debit without balance context
+        if re.search(r'[Dd]ebit[:\s]*[\₹\$]?[\d,]+\.\d{2}', line.upper()) and 'BALANCE' not in line.upper():
+            return None
+        
         # Find balance in line
         balance = None
         for pattern in balance_patterns:
             balance_match = re.search(pattern, line)
             if balance_match:
-                balance = parse_balance_string(balance_match.group())
-                if balance is not None:
-                    break
+                # Extract just the numeric part
+                numeric_part = re.search(r'[\₹\$]?[\d,]+\.\d{2}', balance_match.group())
+                if numeric_part:
+                    balance = parse_balance_string(numeric_part.group())
+                    if balance is not None:
+                        break
         
         if balance is None:
             return None
