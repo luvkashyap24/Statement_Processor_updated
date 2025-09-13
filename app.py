@@ -97,42 +97,41 @@ def parse_transaction_row(row):
         if not parsed_date:
             return None
         
-        # Look for balance column (prioritize balance over debit/credit)
+        # Look for debit column (prioritize debit over balance/credit)
         balance = None
         balance_str = ""
         
-        # Check each column for balance indicators, prioritizing balance columns
+        # Check each column for debit indicators, prioritizing debit columns
         for i, cell in enumerate(row):
             if cell is None:
                 continue
             cell_str = str(cell).strip().upper()
             
-            # Skip if it's clearly a debit indicator without balance context
-            if any(indicator in cell_str for indicator in ['DEBIT', 'DR ONLY', 'WITHDRAWAL']) and 'BALANCE' not in cell_str:
-                continue
-                
-            # Look for balance indicators or numerical values that could be balance
-            if any(indicator in cell_str for indicator in ['BALANCE', 'BAL', 'CLOSING']):
+            # Look for debit indicators or debit amounts
+            if any(indicator in cell_str for indicator in ['DEBIT', 'DR', 'WITHDRAWAL', 'OUT', 'WITHDRAW']):
                 balance_str = str(cell).strip()
                 balance = parse_balance_string(balance_str)
                 if balance is not None:
                     break
         
-        # If no clear balance column found, check the last few columns (but avoid clear debit columns)
+        # If no clear debit column found, check columns that might contain debit amounts
         if balance is None:
-            for i in range(len(row) - 1, max(0, len(row) - 4), -1):  # Check last 3 columns
-                if row[i] is None:
+            for i, cell in enumerate(row):
+                if cell is None:
                     continue
-                cell_str = str(row[i]).strip().upper()
+                cell_str = str(cell).strip().upper()
                 
-                # Skip if it contains debit indicators
-                if any(indicator in cell_str for indicator in ['DEBIT', 'DR ONLY', 'WITHDRAWAL', 'OUT']) and 'BALANCE' not in cell_str:
+                # Skip if it contains clear balance/credit indicators
+                if any(indicator in cell_str for indicator in ['BALANCE', 'BAL', 'CLOSING', 'CREDIT', 'CR']):
                     continue
                     
-                balance_str = str(row[i]).strip()
+                # Try to parse as potential debit amount
+                balance_str = str(cell).strip()
                 balance = parse_balance_string(balance_str)
                 if balance is not None:
-                    break
+                    # Make sure it's a reasonable debit amount (positive number)
+                    if balance > 0:
+                        break
         
         if balance is None:
             return None
@@ -169,22 +168,24 @@ def parse_transaction_line(line):
         if not parsed_date:
             return None
         
-        # Prioritize balance patterns over debit patterns
-        balance_patterns = [
-            r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.\d{2}',  # Balance: 1,234.56
-            r'[Bb]al[:\s]*[\₹\$]?[\d,]+\.\d{2}',      # Bal: 1,234.56  
-            r'[Cc]losing[:\s]*[\₹\$]?[\d,]+\.\d{2}',  # Closing: 1,234.56
-            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Cc][Rr]',     # 1,234.56 CR (Credit/Balance)
-            r'[\₹\$]?[\d,]+\.\d{2}(?![\s]*[Dd][Rr])',  # 1,234.56 (but not followed by DR)
+        # Prioritize debit patterns over balance patterns
+        debit_patterns = [
+            r'[Dd]ebit[:\s]*[\₹\$]?[\d,]+\.\d{2}',     # Debit: 1,234.56
+            r'[Dd][Rr][:\s]*[\₹\$]?[\d,]+\.\d{2}',     # DR: 1,234.56  
+            r'[Ww]ithdrawal[:\s]*[\₹\$]?[\d,]+\.\d{2}', # Withdrawal: 1,234.56
+            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Dd][Rr]',      # 1,234.56 DR (Debit)
+            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Dd]ebit',      # 1,234.56 Debit
         ]
         
-        # Skip lines that clearly indicate debit without balance context
-        if re.search(r'[Dd]ebit[:\s]*[\₹\$]?[\d,]+\.\d{2}', line.upper()) and 'BALANCE' not in line.upper():
+        # Skip lines that clearly indicate balance/credit without debit context
+        if re.search(r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
+            return None
+        if re.search(r'[Cc]redit[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
             return None
         
-        # Find balance in line
+        # Find debit amount in line
         balance = None
-        for pattern in balance_patterns:
+        for pattern in debit_patterns:
             balance_match = re.search(pattern, line)
             if balance_match:
                 # Extract just the numeric part

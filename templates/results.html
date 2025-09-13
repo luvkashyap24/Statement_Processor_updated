@@ -49,8 +49,8 @@
     <div class="container py-5">
         <!-- Header -->
         <div class="text-center mb-5">
-            <h1 class="display-4 fw-bold text-primary">Balance Results</h1>
-            <p class="lead text-muted">Extracted balance data from your bank statement</p>
+            <h1 class="display-4 fw-bold text-primary">Debit Transaction Results</h1>
+            <p class="lead text-muted">Extracted debit amounts from your bank statement</p>
             <div class="d-flex justify-content-center gap-3 mt-4">
                 <a href="/" class="btn btn-outline-primary">
                     ← Upload New PDF
@@ -88,7 +88,7 @@
                     </div>
                     <div class="col-md-3 mb-3 mb-md-0">
                         <h4>{{ balance_records.values() | selectattr('balances') | map(attribute='balances') | map('length') | sum }}</h4>
-                        <p class="mb-0">Balance Records</p>
+                        <p class="mb-0">Debit Records</p>
                     </div>
                     <div class="col-md-3 mb-3 mb-md-0">
                         <h4>6</h4>
@@ -96,7 +96,7 @@
                     </div>
                     <div class="col-md-3">
                         <h4>{% set all_balances = [] %}{% for month_data in balance_records.values() %}{% for balance_info in month_data.balances.values() %}{% set _ = all_balances.append(balance_info.balance) %}{% endfor %}{% endfor %}{% if all_balances %}₹{{ "%.2f"|format(all_balances|max) }}{% else %}₹0.00{% endif %}</h4>
-                        <p class="mb-0">Highest Balance</p>
+                        <p class="mb-0">Highest Debit</p>
                     </div>
                 </div>
             </div>
@@ -118,7 +118,7 @@
                                     <tr>
                                         <th class="date-column">Target Date</th>
                                         <th>Actual Date Used</th>
-                                        <th class="text-end">Balance</th>
+                                        <th class="text-end">Debit Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -156,8 +156,8 @@
                     <ul class="mb-0">
                         <li><strong>Target Date:</strong> The specific day of the month we're looking for (1st, 5th, 10th, 15th, 20th, 25th)</li>
                         <li><strong>Actual Date Used:</strong> If the exact target date isn't available, we use the balance from the nearest earlier date</li>
-                        <li><strong>Balance:</strong> The account balance on that date</li>
-                        <li><span class="balance-positive">Green</span> indicates positive balances, <span class="balance-negative">red</span> indicates negative balances</li>
+                        <li><strong>Debit Amount:</strong> The debit transaction amount on that date</li>
+                        <li><span class="balance-positive">Green</span> indicates positive amounts, <span class="balance-negative">red</span> indicates negative amounts</li>
                     </ul>
                 </div>
             </div>
