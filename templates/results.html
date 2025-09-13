@@ -91,7 +91,7 @@
                         <p class="mb-0">Debit Records</p>
                     </div>
                     <div class="col-md-3 mb-3 mb-md-0">
-                        <h4>{{ credit_records.values() | selectattr('credits') | map(attribute='credits') | map('length') | sum }}</h4>
+                        <h4>{% set total_credit_count = 0 %}{% for month_data in credit_records.values() %}{% set total_credit_count = total_credit_count + month_data.credits|length %}{% endfor %}{{ total_credit_count }}</h4>
                         <p class="mb-0">Credit Records</p>
                     </div>
                     <div class="col-md-3 mb-3 mb-md-0">
@@ -168,40 +168,39 @@
                         <div class="card-header" style="background-color: #d4edda;">
                             <h3 class="card-title mb-0 text-center text-success">
                                 {% set month_names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
-                                {{ month_names[month_data.month] }} {{ month_data.year }} - Credit Transactions
+                                {{ month_names[month_data.month] }} {{ month_data.year }} - All Credit Transactions ({{ month_data.credits|length }} entries)
                             </h3>
+                            <p class="text-center text-success mb-0 mt-2">Monthly Total: ₹{{ "%.2f"|format(month_data.total) }}</p>
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">
                                 <table class="table table-hover mb-0">
                                     <thead class="table-success">
                                         <tr>
-                                            <th class="date-column">Target Date</th>
-                                            <th>Actual Date Used</th>
+                                            <th>Date</th>
+                                            <th>Description</th>
                                             <th class="text-end">Credit Amount</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {% set target_dates = [1, 5, 10, 15, 20, 25] %}
-                                        {% for target_date in target_dates %}
+                                        {% for credit_info in month_data.credits %}
                                             <tr>
-                                                <td class="date-column">
-                                                    <strong>{{ target_date }}{% if target_date == 1 %}st{% elif target_date == 5 %}th{% elif target_date == 10 %}th{% elif target_date == 15 %}th{% elif target_date == 20 %}th{% elif target_date == 25 %}th{% endif %}</strong>
+                                                <td>
+                                                    <strong>{{ credit_info.date.strftime('%d %b %Y') if credit_info.date else 'N/A' }}</strong>
                                                 </td>
-                                                {% if target_date in month_data.credits %}
-                                                    {% set credit_info = month_data.credits[target_date] %}
-                                                    <td>{{ credit_info.date.strftime('%Y-%m-%d') if credit_info.date else 'N/A' }}</td>
-                                                    <td class="text-end">
-                                                        <span class="text-success fw-bold">
-                                                            ₹{{ "%.2f"|format(credit_info.credit_amount) }}
-                                                        </span>
-                                                    </td>
-                                                {% else %}
-                                                    <td class="text-muted">No data available</td>
-                                                    <td class="text-end text-muted">-</td>
-                                                {% endif %}
+                                                <td class="text-muted">{{ credit_info.description }}</td>
+                                                <td class="text-end">
+                                                    <span class="text-success fw-bold">
+                                                        ₹{{ "%.2f"|format(credit_info.credit_amount) }}
+                                                    </span>
+                                                </td>
                                             </tr>
                                         {% endfor %}
+                                        {% if month_data.credits|length == 0 %}
+                                            <tr>
+                                                <td colspan="3" class="text-center text-muted py-4">No credit transactions found for this month</td>
+                                            </tr>
+                                        {% endif %}
                                     </tbody>
                                 </table>
                             </div>
@@ -212,25 +211,31 @@
                 <!-- Credit Summary -->
                 <div class="card mt-4" style="border-color: #28a745;">
                     <div class="card-body" style="background-color: #f8f9fa;">
-                        <h5 class="card-title text-success">Credit Summary</h5>
+                        <h5 class="card-title text-success">Credit Summary - All Transactions</h5>
                         <div class="row text-center">
                             <div class="col-md-4">
-                                {% set all_credits = [] %}
-                                {% for month_data in credit_records.values() %}
-                                    {% for credit_info in month_data.credits.values() %}
-                                        {% set _ = all_credits.append(credit_info.credit_amount) %}
-                                    {% endfor %}
-                                {% endfor %}
-                                <h4 class="text-success">₹{{ "%.2f"|format(all_credits|sum) if all_credits else "0.00" }}</h4>
+                                <h4 class="text-success">₹{{ "%.2f"|format(total_credits) }}</h4>
                                 <p class="mb-0">Total Credits</p>
                             </div>
                             <div class="col-md-4">
+                                {% set all_credits = [] %}
+                                {% for month_data in credit_records.values() %}
+                                    {% for credit_info in month_data.credits %}
+                                        {% set _ = all_credits.append(credit_info.credit_amount) %}
+                                    {% endfor %}
+                                {% endfor %}
                                 <h4 class="text-success">₹{{ "%.2f"|format(all_credits|max) if all_credits else "0.00" }}</h4>
                                 <p class="mb-0">Highest Credit</p>
                             </div>
                             <div class="col-md-4">
-                                <h4 class="text-success">₹{{ "%.2f"|format(all_credits|sum / all_credits|length) if all_credits else "0.00" }}</h4>
+                                <h4 class="text-success">₹{{ "%.2f"|format(total_credits / all_credits|length) if all_credits else "0.00" }}</h4>
                                 <p class="mb-0">Average Credit</p>
+                            </div>
+                        </div>
+                        <div class="row text-center mt-3">
+                            <div class="col-md-12">
+                                <h4 class="text-success">{{ all_credits|length if all_credits else 0 }}</h4>
+                                <p class="mb-0">Total Credit Entries</p>
                             </div>
                         </div>
                     </div>
@@ -245,7 +250,7 @@
                         <li><strong>Target Date:</strong> The specific day of the month we're looking for (1st, 5th, 10th, 15th, 20th, 25th)</li>
                         <li><strong>Actual Date Used:</strong> If the exact target date isn't available, we use the transaction from the nearest earlier date</li>
                         <li><strong>Debit Amount:</strong> The debit transaction amount on that date</li>
-                        <li><strong>Credit Amount:</strong> The credit transaction amount on that date (when available)</li>
+                        <li><strong>All Credit Entries:</strong> Every single credit transaction found in the bank statement</li>
                         <li><span class="balance-positive">Green</span> indicates positive amounts, <span class="balance-negative">red</span> indicates negative amounts</li>
                     </ul>
                 </div>

@@ -29,7 +29,7 @@ def init_database():
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     
-    # Table for debit records
+    # Table for debit records (specific target dates)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS balance_records (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,15 +42,24 @@ def init_database():
         )
     ''')
     
-    # Table for credit records
+    # Check if credit_records table exists and has the old schema
+    cursor.execute("PRAGMA table_info(credit_records)")
+    columns = [row[1] for row in cursor.fetchall()]
+    
+    # If table exists with old schema (has date_checked column), recreate it
+    if 'date_checked' in columns and 'transaction_date' not in columns:
+        print("Migrating credit_records table to new schema...")
+        cursor.execute('DROP TABLE credit_records')
+    
+    # Table for ALL credit records (every credit entry)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS credit_records (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            transaction_date TEXT NOT NULL,
+            credit_amount REAL NOT NULL,
+            description TEXT,
             month INTEGER NOT NULL,
             year INTEGER NOT NULL,
-            date_checked INTEGER NOT NULL,
-            actual_date_used TEXT NOT NULL,
-            credit_amount REAL NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -572,20 +581,21 @@ def process_pdf_and_store_data(file_path):
                     ''', (month, year, target_day, actual_date.isoformat(), balance))
                     debit_records_added += 1
         
-        # Process credit transactions
-        for (year, month), month_transactions in credit_monthly_data.items():
-            target_dates = get_target_dates_for_month(year, month)
-            
-            for target_day, target_date in target_dates:
-                credit_amount, actual_date = find_credit_for_date(credit_transactions, target_date)
-                
-                if credit_amount is not None and credit_amount > 0 and actual_date is not None:
-                    cursor.execute('''
-                        INSERT INTO credit_records 
-                        (month, year, date_checked, actual_date_used, credit_amount)
-                        VALUES (?, ?, ?, ?, ?)
-                    ''', (month, year, target_day, actual_date.isoformat(), credit_amount))
-                    credit_records_added += 1
+        # Process ALL credit transactions (not just target dates)
+        for transaction in credit_transactions:
+            if transaction.get('credit_amount') and transaction['credit_amount'] > 0:
+                cursor.execute('''
+                    INSERT INTO credit_records 
+                    (transaction_date, credit_amount, description, month, year)
+                    VALUES (?, ?, ?, ?, ?)
+                ''', (
+                    transaction['date'].isoformat(),
+                    transaction['credit_amount'],
+                    transaction.get('description', ''),
+                    transaction['date'].month,
+                    transaction['date'].year
+                ))
+                credit_records_added += 1
         
         conn.commit()
         return True, f"Successfully processed {debit_records_added} debit records and {credit_records_added} credit records"
@@ -598,28 +608,36 @@ def process_pdf_and_store_data(file_path):
         conn.close()
 
 def get_all_credit_records():
-    """Retrieve all credit records from the database grouped by month/year."""
+    """Retrieve ALL credit records from the database grouped by month/year."""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     
     try:
         cursor.execute('''
-            SELECT month, year, date_checked, actual_date_used, credit_amount, created_at
+            SELECT transaction_date, credit_amount, description, month, year, created_at
             FROM credit_records
-            ORDER BY year DESC, month DESC, date_checked ASC
+            ORDER BY year DESC, month DESC, transaction_date DESC
         ''')
         rows = cursor.fetchall()
         
         # Group by month/year
         grouped_data = {}
+        total_credits = 0
+        
         for row in rows:
-            month, year, date_checked, actual_date_used, credit_amount, created_at = row
+            transaction_date, credit_amount, description, month, year, created_at = row
             
-            # Parse the actual date
+            # Parse the transaction date
             try:
-                actual_date = datetime.fromisoformat(actual_date_used.replace('Z', '+00:00'))
+                if 'T' in transaction_date:
+                    trans_date = datetime.fromisoformat(transaction_date.replace('Z', '+00:00'))
+                else:
+                    trans_date = datetime.fromisoformat(transaction_date)
             except:
-                actual_date = None
+                # Fallback: try to parse as date string
+                trans_date = parse_date_string(transaction_date)
+                if not trans_date:
+                    trans_date = None
             
             month_key = f"{year}-{month:02d}"
             month_name = datetime(year, month, 1).strftime('%B %Y')
@@ -629,19 +647,22 @@ def get_all_credit_records():
                     'month_name': month_name,
                     'year': year,
                     'month': month,
-                    'credits': {}
+                    'credits': [],
+                    'total': 0
                 }
             
             credit_info = {
-                'date': actual_date,
+                'date': trans_date,
                 'credit_amount': credit_amount,
-                'description': f"Credit on {actual_date_used[:10]}" if actual_date_used else "Credit"
+                'description': description or f"Credit transaction"
             }
             
-            # Store in the appropriate date bucket
-            grouped_data[month_key]['credits'][date_checked] = credit_info
+            # Add to the month's credit list
+            grouped_data[month_key]['credits'].append(credit_info)
+            grouped_data[month_key]['total'] += credit_amount
+            total_credits += credit_amount
         
-        return grouped_data
+        return grouped_data, total_credits
         
     finally:
         conn.close()
@@ -734,8 +755,8 @@ def upload_file():
 def results():
     """Display the results tables for both balance and credit data."""
     balance_records = get_all_balance_records()
-    credit_records = get_all_credit_records()
-    return render_template('results.html', balance_records=balance_records, credit_records=credit_records)
+    credit_records, total_credits = get_all_credit_records()
+    return render_template('results.html', balance_records=balance_records, credit_records=credit_records, total_credits=total_credits)
 
 @app.route('/clear_data', methods=['POST'])
 def clear_data():
