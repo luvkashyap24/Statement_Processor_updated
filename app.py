@@ -37,17 +37,9 @@ def init_database():
             date_checked INTEGER NOT NULL,
             actual_date_used TEXT NOT NULL,
             balance REAL NOT NULL,
-            credit_amount REAL DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
-    
-    # Add credit_amount column to existing databases if it doesn't exist
-    try:
-        cursor.execute("SELECT credit_amount FROM balance_records LIMIT 1")
-    except sqlite3.OperationalError:
-        # Column doesn't exist, add it
-        cursor.execute("ALTER TABLE balance_records ADD COLUMN credit_amount REAL DEFAULT 0")
     
     conn.commit()
     conn.close()
@@ -71,8 +63,8 @@ def parse_pdf_content(file_path):
                             # Analyze headers to map columns
                             header_mapping = analyze_table_headers(table[0])
                             
-                            # Process if we can identify debit OR credit column
-                            if header_mapping.get('debit_col') is not None or header_mapping.get('credit_col') is not None:
+                            # Only process if we can identify a debit column
+                            if header_mapping.get('debit_col') is not None:
                                 for row in table[1:]:  # Skip header row
                                     if row and len(row) >= 2:
                                         parsed_row = parse_transaction_row_with_headers(row, header_mapping)
@@ -164,32 +156,22 @@ def parse_transaction_row_with_headers(row, header_mapping):
         if not parsed_date:
             return None
         
-        # Look for debit and credit amounts in mapped columns
-        debit_amount = None
-        credit_amount = None
-        
-        # Extract debit amount
+        # Look for debit amount only in the mapped debit column
+        balance = None
         debit_col = header_mapping.get('debit_col')
+        
         if debit_col is not None and debit_col < len(row) and row[debit_col]:
-            debit_str = str(row[debit_col]).strip()
-            debit_amount = parse_balance_string(debit_str)
+            balance_str = str(row[debit_col]).strip()
+            balance = parse_balance_string(balance_str)
+        
+        if balance is None or balance <= 0:
+            return None
             
-        # Extract credit amount
-        credit_col = header_mapping.get('credit_col')
-        if credit_col is not None and credit_col < len(row) and row[credit_col]:
-            credit_str = str(row[credit_col]).strip()
-            credit_amount = parse_balance_string(credit_str)
-        
-        # Return data if we have either debit or credit amount
-        if (debit_amount is not None and debit_amount > 0) or (credit_amount is not None and credit_amount > 0):
-            return {
-                'date': parsed_date,
-                'balance': debit_amount if debit_amount and debit_amount > 0 else 0,
-                'credit_amount': credit_amount if credit_amount and credit_amount > 0 else 0,
-                'description': ' '.join([str(cell) for i, cell in enumerate(row[1:-1]) if cell and i+1 not in header_mapping.get('reference_cols', [])])
-            }
-        
-        return None
+        return {
+            'date': parsed_date,
+            'balance': balance,
+            'description': ' '.join([str(cell) for i, cell in enumerate(row[1:-1]) if cell and i+1 not in header_mapping.get('reference_cols', [])])
+        }
     
     except Exception:
         return None
@@ -203,46 +185,33 @@ def parse_transaction_row(row):
         if not parsed_date:
             return None
         
-        # Look for debit and credit columns
+        # Look for debit column (prioritize debit over balance/credit)
         balance = None
-        credit_amount = None
+        balance_str = ""
         
-        # Check each column for debit indicators
+        # Check each column for debit indicators, prioritizing debit columns
         for i, cell in enumerate(row):
             if cell is None:
                 continue
             cell_str = str(cell).strip().upper()
             
-            # Look for debit indicators
+            # Look for debit indicators or debit amounts
             if any(indicator in cell_str for indicator in ['DEBIT', 'DR', 'WITHDRAWAL', 'OUT', 'WITHDRAW']):
                 balance_str = str(cell).strip()
                 balance = parse_balance_string(balance_str)
                 if balance is not None:
                     break
         
-        # Check each column for credit indicators
-        for i, cell in enumerate(row):
-            if cell is None:
-                continue
-            cell_str = str(cell).strip().upper()
-            
-            # Look for credit indicators
-            if any(indicator in cell_str for indicator in ['CREDIT', 'CR', 'DEPOSIT']):
-                credit_str = str(cell).strip()
-                credit_amount = parse_balance_string(credit_str)
-                if credit_amount is not None:
-                    break
+        # No fallback - only use explicitly identified debit columns
         
-        # Return data if we have either debit or credit amount
-        if balance is not None or credit_amount is not None:
-            return {
-                'date': parsed_date,
-                'balance': balance or 0,
-                'credit_amount': credit_amount or 0,
-                'description': ' '.join([str(cell) for cell in row[1:-1] if cell])
-            }
+        if balance is None:
+            return None
         
-        return None
+        return {
+            'date': parsed_date,
+            'balance': balance,
+            'description': ' '.join([str(cell) for cell in row[1:-1] if cell])
+        }
     
     except Exception:
         return None
@@ -270,7 +239,7 @@ def parse_transaction_line(line):
         if not parsed_date:
             return None
         
-        # Define patterns for both debit and credit amounts
+        # Prioritize debit patterns over balance patterns
         debit_patterns = [
             r'[Dd]ebit[:\s]*[\₹\$]?[\d,]+\.\d{2}',     # Debit: 1,234.56
             r'[Dd][Rr][:\s]*[\₹\$]?[\d,]+\.\d{2}',     # DR: 1,234.56  
@@ -279,18 +248,14 @@ def parse_transaction_line(line):
             r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Dd]ebit',      # 1,234.56 Debit
         ]
         
-        credit_patterns = [
-            r'[Cc]redit[:\s]*[\₹\$]?[\d,]+\.\d{2}',    # Credit: 1,234.56
-            r'[Cc][Rr][:\s]*[\₹\$]?[\d,]+\.\d{2}',     # CR: 1,234.56  
-            r'[Dd]eposit[:\s]*[\₹\$]?[\d,]+\.\d{2}',   # Deposit: 1,234.56
-            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Cc][Rr]',      # 1,234.56 CR (Credit)
-            r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Cc]redit',     # 1,234.56 Credit
-        ]
+        # Skip lines that clearly indicate balance/credit without debit context
+        if re.search(r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
+            return None
+        if re.search(r'[Cc]redit[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
+            return None
         
-        # Try to find debit amount in line
+        # Find debit amount in line
         balance = None
-        credit_amount = None
-        
         for pattern in debit_patterns:
             balance_match = re.search(pattern, line)
             if balance_match:
@@ -301,27 +266,14 @@ def parse_transaction_line(line):
                     if balance is not None:
                         break
         
-        # Try to find credit amount in line
-        for pattern in credit_patterns:
-            credit_match = re.search(pattern, line)
-            if credit_match:
-                # Extract just the numeric part
-                numeric_part = re.search(r'[\₹\$]?[\d,]+\.\d{2}', credit_match.group())
-                if numeric_part:
-                    credit_amount = parse_balance_string(numeric_part.group())
-                    if credit_amount is not None:
-                        break
+        if balance is None:
+            return None
         
-        # Return data if we have either debit or credit amount
-        if balance is not None or credit_amount is not None:
-            return {
-                'date': parsed_date,
-                'balance': balance or 0,
-                'credit_amount': credit_amount or 0,
-                'description': line.strip()
-            }
-        
-        return None
+        return {
+            'date': parsed_date,
+            'balance': balance,
+            'description': line.strip()
+        }
     
     except Exception:
         return None
@@ -382,7 +334,7 @@ def get_target_dates_for_month(year, month):
     return target_dates
 
 def find_balance_for_date(transactions, target_date):
-    """Find balance and credit amounts for a specific date or nearest earlier date.
+    """Find balance for a specific date or nearest earlier date.
     If no earlier date available in current month, use last date from previous month."""
     
     # First try to find transactions up to and including the target date
@@ -391,7 +343,7 @@ def find_balance_for_date(transactions, target_date):
     ]
     
     if not eligible_transactions:
-        return None, None, None
+        return None, None
     
     # Get the transaction closest to (but not after) the target date
     # If multiple transactions on same date, pick the last one
@@ -403,7 +355,7 @@ def find_balance_for_date(transactions, target_date):
     
     # If closest transaction is in same month, use it
     if target_month == closest_month:
-        return closest_transaction['balance'], closest_transaction.get('credit_amount', 0), closest_transaction['date']
+        return closest_transaction['balance'], closest_transaction['date']
     
     # If closest transaction is from earlier month, check if there are any transactions in target month
     current_month_transactions = [
@@ -421,10 +373,10 @@ def find_balance_for_date(transactions, target_date):
         if current_month_eligible:
             # Use the closest one from current month, if multiple on same date pick last one
             current_closest = max(current_month_eligible, key=lambda x: (x['date'], transactions.index(x)))
-            return current_closest['balance'], current_closest.get('credit_amount', 0), current_closest['date']
+            return current_closest['balance'], current_closest['date']
     
     # Use the transaction from previous month (already found in closest_transaction)
-    return closest_transaction['balance'], closest_transaction.get('credit_amount', 0), closest_transaction['date']
+    return closest_transaction['balance'], closest_transaction['date']
 
 def process_pdf_and_store_data(file_path):
     """Process the PDF file and store the extracted data in the database."""
@@ -453,14 +405,14 @@ def process_pdf_and_store_data(file_path):
             target_dates = get_target_dates_for_month(year, month)
             
             for target_day, target_date in target_dates:
-                balance, credit_amount, actual_date = find_balance_for_date(transactions, target_date)
+                balance, actual_date = find_balance_for_date(transactions, target_date)
                 
                 if balance is not None and actual_date is not None:
                     cursor.execute('''
                         INSERT INTO balance_records 
-                        (month, year, date_checked, actual_date_used, balance, credit_amount)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    ''', (month, year, target_day, actual_date.isoformat(), balance, credit_amount or 0))
+                        (month, year, date_checked, actual_date_used, balance)
+                        VALUES (?, ?, ?, ?, ?)
+                    ''', (month, year, target_day, actual_date.isoformat(), balance))
                     records_added += 1
         
         conn.commit()
@@ -479,7 +431,7 @@ def get_all_balance_records():
     cursor = conn.cursor()
     
     cursor.execute('''
-        SELECT month, year, date_checked, actual_date_used, balance, credit_amount
+        SELECT month, year, date_checked, actual_date_used, balance
         FROM balance_records
         ORDER BY year, month, date_checked
     ''')
@@ -490,7 +442,7 @@ def get_all_balance_records():
     # Group records by month/year
     grouped_records = {}
     for record in records:
-        month, year, date_checked, actual_date_used, balance, credit_amount = record
+        month, year, date_checked, actual_date_used, balance = record
         month_key = f"{year}-{month:02d}"
         
         if month_key not in grouped_records:
@@ -502,8 +454,7 @@ def get_all_balance_records():
         
         grouped_records[month_key]['balances'][date_checked] = {
             'actual_date': actual_date_used,
-            'balance': balance,
-            'credit_amount': credit_amount or 0
+            'balance': balance
         }
     
     return grouped_records

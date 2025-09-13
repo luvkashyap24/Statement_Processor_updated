@@ -49,8 +49,8 @@
     <div class="container py-5">
         <!-- Header -->
         <div class="text-center mb-5">
-            <h1 class="display-4 fw-bold text-primary">Debit & Credit Transaction Results</h1>
-            <p class="lead text-muted">Extracted debit and credit amounts for target dates from your bank statement</p>
+            <h1 class="display-4 fw-bold text-primary">Debit Transaction Results</h1>
+            <p class="lead text-muted">Extracted debit amounts from your bank statement</p>
             <div class="d-flex justify-content-center gap-3 mt-4">
                 <a href="/" class="btn btn-outline-primary">
                     ← Upload New PDF
@@ -119,7 +119,6 @@
                                         <th class="date-column">Target Date</th>
                                         <th>Actual Date Used</th>
                                         <th class="text-end">Debit Amount</th>
-                                        <th class="text-end">Credit Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -137,14 +136,8 @@
                                                         ₹{{ "%.2f"|format(balance_info.balance) }}
                                                     </span>
                                                 </td>
-                                                <td class="text-end">
-                                                    <span class="{{ 'balance-positive' if (balance_info.credit_amount or 0) >= 0 else 'balance-negative' }}">
-                                                        ₹{{ "%.2f"|format(balance_info.credit_amount or 0) }}
-                                                    </span>
-                                                </td>
                                             {% else %}
                                                 <td class="text-muted">No data available</td>
-                                                <td class="text-end text-muted">-</td>
                                                 <td class="text-end text-muted">-</td>
                                             {% endif %}
                                         </tr>
@@ -156,61 +149,6 @@
                 </div>
             {% endfor %}
 
-            <!-- Monthly Credit Totals Table -->
-            <div class="card balance-card mb-4">
-                <div class="card-header month-header">
-                    <h3 class="card-title mb-0 text-center">
-                        Monthly Credit Totals
-                    </h3>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Month</th>
-                                    <th class="text-end">Total Credit Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% set grand_total_credits = 0 %}
-                                {% for month_key in balance_records.keys()|sort(reverse=True) %}
-                                    {% set month_data = balance_records[month_key] %}
-                                    {% set monthly_credit_total = 0 %}
-                                    {% for balance_info in month_data.balances.values() %}
-                                        {% set monthly_credit_total = monthly_credit_total + (balance_info.credit_amount or 0) %}
-                                    {% endfor %}
-                                    {% set grand_total_credits = grand_total_credits + monthly_credit_total %}
-                                    <tr>
-                                        <td>
-                                            <strong>
-                                                {% set month_names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
-                                                {{ month_names[month_data.month] }} {{ month_data.year }}
-                                            </strong>
-                                        </td>
-                                        <td class="text-end">
-                                            <span class="{{ 'balance-positive' if monthly_credit_total >= 0 else 'balance-negative' }}">
-                                                ₹{{ "%.2f"|format(monthly_credit_total) }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                            <tfoot class="table-dark">
-                                <tr>
-                                    <th>Grand Total</th>
-                                    <th class="text-end">
-                                        <span class="{{ 'balance-positive' if grand_total_credits >= 0 else 'balance-negative' }}">
-                                            ₹{{ "%.2f"|format(grand_total_credits) }}
-                                        </span>
-                                    </th>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
             <!-- Legend -->
             <div class="card mt-4">
                 <div class="card-body">
@@ -219,7 +157,6 @@
                         <li><strong>Target Date:</strong> The specific day of the month we're looking for (1st, 5th, 10th, 15th, 20th, 25th)</li>
                         <li><strong>Actual Date Used:</strong> If the exact target date isn't available, we use the balance from the nearest earlier date</li>
                         <li><strong>Debit Amount:</strong> The debit transaction amount on that date</li>
-                        <li><strong>Credit Amount:</strong> The credit transaction amount on that date</li>
                         <li><span class="balance-positive">Green</span> indicates positive amounts, <span class="balance-negative">red</span> indicates negative amounts</li>
                     </ul>
                 </div>
