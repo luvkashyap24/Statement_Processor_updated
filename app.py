@@ -582,20 +582,34 @@ def process_pdf_and_store_data(file_path):
                     debit_records_added += 1
         
         # Process ALL credit transactions (not just target dates)
+        # First, check existing records to prevent duplicates
         for transaction in credit_transactions:
             if transaction.get('credit_amount') and transaction['credit_amount'] > 0:
+                # Check if this exact transaction already exists
                 cursor.execute('''
-                    INSERT INTO credit_records 
-                    (transaction_date, credit_amount, description, month, year)
-                    VALUES (?, ?, ?, ?, ?)
+                    SELECT COUNT(*) FROM credit_records 
+                    WHERE transaction_date = ? AND credit_amount = ? AND description = ?
                 ''', (
                     transaction['date'].isoformat(),
                     transaction['credit_amount'],
-                    transaction.get('description', ''),
-                    transaction['date'].month,
-                    transaction['date'].year
+                    transaction.get('description', '')
                 ))
-                credit_records_added += 1
+                
+                exists = cursor.fetchone()[0] > 0
+                
+                if not exists:
+                    cursor.execute('''
+                        INSERT INTO credit_records 
+                        (transaction_date, credit_amount, description, month, year)
+                        VALUES (?, ?, ?, ?, ?)
+                    ''', (
+                        transaction['date'].isoformat(),
+                        transaction['credit_amount'],
+                        transaction.get('description', ''),
+                        transaction['date'].month,
+                        transaction['date'].year
+                    ))
+                    credit_records_added += 1
         
         conn.commit()
         return True, f"Successfully processed {debit_records_added} debit records and {credit_records_added} credit records"
@@ -750,6 +764,10 @@ def upload_file():
     except Exception as e:
         flash(f'An error occurred: {str(e)}', 'error')
         return redirect(url_for('index'))
+
+@app.route('/favicon.ico')
+def favicon():
+    return '', 204
 
 @app.route('/results')
 def results():
