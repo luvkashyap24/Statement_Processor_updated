@@ -793,5 +793,9 @@ def clear_data():
     return redirect(url_for('results'))
 
 if __name__ == '__main__':
+    print("\n" + "="*50)
+    print("🚀 Bank Statement PDF Processor")
+    print("Created by Lokesh")
+    print("="*50 + "\n")
     init_database()
     app.run(host='0.0.0.0', port=5000, debug=True)
