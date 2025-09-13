@@ -203,34 +203,46 @@ def parse_transaction_row(row):
         if not parsed_date:
             return None
         
-        # Look for debit column (prioritize debit over balance/credit)
+        # Look for debit and credit columns
         balance = None
-        balance_str = ""
+        credit_amount = None
         
-        # Check each column for debit indicators, prioritizing debit columns
+        # Check each column for debit indicators
         for i, cell in enumerate(row):
             if cell is None:
                 continue
             cell_str = str(cell).strip().upper()
             
-            # Look for debit indicators or debit amounts
+            # Look for debit indicators
             if any(indicator in cell_str for indicator in ['DEBIT', 'DR', 'WITHDRAWAL', 'OUT', 'WITHDRAW']):
                 balance_str = str(cell).strip()
                 balance = parse_balance_string(balance_str)
                 if balance is not None:
                     break
         
-        # No fallback - only use explicitly identified debit columns
+        # Check each column for credit indicators
+        for i, cell in enumerate(row):
+            if cell is None:
+                continue
+            cell_str = str(cell).strip().upper()
+            
+            # Look for credit indicators
+            if any(indicator in cell_str for indicator in ['CREDIT', 'CR', 'DEPOSIT']):
+                credit_str = str(cell).strip()
+                credit_amount = parse_balance_string(credit_str)
+                if credit_amount is not None:
+                    break
         
-        if balance is None:
-            return None
+        # Return data if we have either debit or credit amount
+        if balance is not None or credit_amount is not None:
+            return {
+                'date': parsed_date,
+                'balance': balance or 0,
+                'credit_amount': credit_amount or 0,
+                'description': ' '.join([str(cell) for cell in row[1:-1] if cell])
+            }
         
-        return {
-            'date': parsed_date,
-            'balance': balance,
-            'credit_amount': 0,  # Old parsing method only gets debit
-            'description': ' '.join([str(cell) for cell in row[1:-1] if cell])
-        }
+        return None
     
     except Exception:
         return None
@@ -289,14 +301,27 @@ def parse_transaction_line(line):
                     if balance is not None:
                         break
         
-        if balance is None:
-            return None
+        # Try to find credit amount in line
+        for pattern in credit_patterns:
+            credit_match = re.search(pattern, line)
+            if credit_match:
+                # Extract just the numeric part
+                numeric_part = re.search(r'[\₹\$]?[\d,]+\.\d{2}', credit_match.group())
+                if numeric_part:
+                    credit_amount = parse_balance_string(numeric_part.group())
+                    if credit_amount is not None:
+                        break
         
-        return {
-            'date': parsed_date,
-            'balance': balance,
-            'description': line.strip()
-        }
+        # Return data if we have either debit or credit amount
+        if balance is not None or credit_amount is not None:
+            return {
+                'date': parsed_date,
+                'balance': balance or 0,
+                'credit_amount': credit_amount or 0,
+                'description': line.strip()
+            }
+        
+        return None
     
     except Exception:
         return None
