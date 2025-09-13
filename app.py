@@ -55,16 +55,28 @@ def parse_pdf_content(file_path):
                 if not text:
                     continue
                 
-                # Extract tables if available
+                # Extract tables if available with header awareness
                 tables = page.extract_tables()
                 if tables:
                     for table in tables:
-                        for row in table:
-                            if row and len(row) >= 3:  # Minimum columns expected
-                                # Try to parse date and balance from table row
-                                parsed_row = parse_transaction_row(row)
-                                if parsed_row:
-                                    transactions.append(parsed_row)
+                        if len(table) > 1:  # Must have header and data rows
+                            # Analyze headers to map columns
+                            header_mapping = analyze_table_headers(table[0])
+                            
+                            # Only process if we can identify a debit column
+                            if header_mapping.get('debit_col') is not None:
+                                for row in table[1:]:  # Skip header row
+                                    if row and len(row) >= 2:
+                                        parsed_row = parse_transaction_row_with_headers(row, header_mapping)
+                                        if parsed_row:
+                                            transactions.append(parsed_row)
+                            else:
+                                # Fallback to old method only if no header mapping found
+                                for row in table:
+                                    if row and len(row) >= 3:  # Minimum columns expected
+                                        parsed_row = parse_transaction_row(row)
+                                        if parsed_row:
+                                            transactions.append(parsed_row)
                 
                 # Also try to parse from text lines as fallback
                 lines = text.split('\n')
@@ -87,6 +99,82 @@ def parse_pdf_content(file_path):
             unique_transactions.append(transaction)
     
     return sorted(unique_transactions, key=lambda x: x['date'])
+
+def analyze_table_headers(header_row):
+    """Analyze table headers to map column types."""
+    header_mapping = {
+        'date_col': None,
+        'debit_col': None,
+        'credit_col': None,
+        'balance_col': None,
+        'reference_cols': []
+    }
+    
+    if not header_row:
+        return header_mapping
+    
+    for i, header in enumerate(header_row):
+        if header is None:
+            continue
+            
+        header_str = str(header).strip().upper()
+        
+        # Identify debit columns
+        if any(keyword in header_str for keyword in ['DEBIT', 'DR', 'WITHDRAWAL', 'WITHDRAW']):
+            header_mapping['debit_col'] = i
+        
+        # Identify credit columns  
+        elif any(keyword in header_str for keyword in ['CREDIT', 'CR', 'DEPOSIT']):
+            header_mapping['credit_col'] = i
+            
+        # Identify balance columns
+        elif any(keyword in header_str for keyword in ['BALANCE', 'BAL', 'CLOSING']):
+            header_mapping['balance_col'] = i
+            
+        # Identify date columns
+        elif any(keyword in header_str for keyword in ['DATE', 'TXN DATE', 'TRANSACTION DATE']):
+            header_mapping['date_col'] = i
+            
+        # Identify reference/ID columns to exclude
+        elif any(keyword in header_str for keyword in ['REF', 'REFERENCE', 'CHEQUE', 'CHQUE', 'CHQ', 'INSTRUMENT', 'UTR', 'TXN ID', 'SERIAL', 'NO.']):
+            header_mapping['reference_cols'].append(i)
+    
+    return header_mapping
+
+def parse_transaction_row_with_headers(row, header_mapping):
+    """Parse a table row using header mapping for accurate column identification."""
+    try:
+        # Try to find date - prioritize mapped date column, then first column
+        date_col = header_mapping.get('date_col', 0)
+        date_str = str(row[date_col]).strip() if date_col < len(row) and row[date_col] else ""
+        
+        # If mapped date column doesn't work, try first column
+        if not date_str or not parse_date_string(date_str):
+            date_str = str(row[0]).strip() if row[0] else ""
+            
+        parsed_date = parse_date_string(date_str)
+        if not parsed_date:
+            return None
+        
+        # Look for debit amount only in the mapped debit column
+        balance = None
+        debit_col = header_mapping.get('debit_col')
+        
+        if debit_col is not None and debit_col < len(row) and row[debit_col]:
+            balance_str = str(row[debit_col]).strip()
+            balance = parse_balance_string(balance_str)
+        
+        if balance is None or balance <= 0:
+            return None
+            
+        return {
+            'date': parsed_date,
+            'balance': balance,
+            'description': ' '.join([str(cell) for i, cell in enumerate(row[1:-1]) if cell and i+1 not in header_mapping.get('reference_cols', [])])
+        }
+    
+    except Exception:
+        return None
 
 def parse_transaction_row(row):
     """Parse a table row to extract transaction data."""
@@ -114,24 +202,7 @@ def parse_transaction_row(row):
                 if balance is not None:
                     break
         
-        # If no clear debit column found, check columns that might contain debit amounts
-        if balance is None:
-            for i, cell in enumerate(row):
-                if cell is None:
-                    continue
-                cell_str = str(cell).strip().upper()
-                
-                # Skip if it contains clear balance/credit indicators
-                if any(indicator in cell_str for indicator in ['BALANCE', 'BAL', 'CLOSING', 'CREDIT', 'CR']):
-                    continue
-                    
-                # Try to parse as potential debit amount
-                balance_str = str(cell).strip()
-                balance = parse_balance_string(balance_str)
-                if balance is not None:
-                    # Make sure it's a reasonable debit amount (positive number)
-                    if balance > 0:
-                        break
+        # No fallback - only use explicitly identified debit columns
         
         if balance is None:
             return None
