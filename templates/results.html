@@ -152,38 +152,6 @@
                                 </tbody>
                             </table>
                         </div>
-                        <!-- Monthly Total Section -->
-                        <div class="card-footer bg-light">
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <h6 class="mb-1 text-muted">Debit Total (Target Dates):</h6>
-                                    {% set monthly_debit_total = 0 %}
-                                    {% for balance_info in month_data.balances.values() %}
-                                        {% set monthly_debit_total = monthly_debit_total + balance_info.balance %}
-                                    {% endfor %}
-                                    <h5 class="mb-0 {{ 'balance-positive' if monthly_debit_total >= 0 else 'balance-negative' }}">
-                                        ₹{{ "%.2f"|format(monthly_debit_total) }}
-                                    </h5>
-                                </div>
-                                <div class="col-md-4">
-                                    <h6 class="mb-1 text-muted">Credit Total (Target Dates):</h6>
-                                    {% set monthly_credit_total = 0 %}
-                                    {% for balance_info in month_data.balances.values() %}
-                                        {% set monthly_credit_total = monthly_credit_total + (balance_info.credit_amount or 0) %}
-                                    {% endfor %}
-                                    <h5 class="mb-0 {{ 'balance-positive' if monthly_credit_total >= 0 else 'balance-negative' }}">
-                                        ₹{{ "%.2f"|format(monthly_credit_total) }}
-                                    </h5>
-                                </div>
-                                <div class="col-md-4">
-                                    <h6 class="mb-1 text-muted">Net Amount (Target Dates):</h6>
-                                    {% set net_amount = monthly_credit_total - monthly_debit_total %}
-                                    <h5 class="mb-0 {{ 'balance-positive' if net_amount >= 0 else 'balance-negative' }}">
-                                        ₹{{ "%.2f"|format(net_amount) }}
-                                    </h5>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             {% endfor %}
