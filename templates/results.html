@@ -145,6 +145,23 @@
                                 </tbody>
                             </table>
                         </div>
+                        <!-- Monthly Total Section -->
+                        <div class="card-footer bg-light">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <h5 class="mb-0 text-muted">Monthly Total:</h5>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    {% set monthly_total = 0 %}
+                                    {% for balance_info in month_data.balances.values() %}
+                                        {% set monthly_total = monthly_total + balance_info.balance %}
+                                    {% endfor %}
+                                    <h4 class="mb-0 {{ 'balance-positive' if monthly_total >= 0 else 'balance-negative' }}">
+                                        ₹{{ "%.2f"|format(monthly_total) }}
+                                    </h4>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             {% endfor %}
