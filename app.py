@@ -298,21 +298,34 @@ def parse_transaction_row(row):
                 if balance is not None:
                     break
         
-        # If no explicit balance column found, look for the last numeric column (usually balance)
+        # If no explicit balance column found, look for numeric values intelligently
         if balance is None:
             print("DEBUG: No explicit balance column found, looking for numeric values")
-            # Start from the end and work backwards to find the last numeric column
-            for i in reversed(range(len(row))):
-                cell = row[i]
+            
+            # Look for the pattern: typically balance is in second-to-last or third-to-last numeric column
+            # Skip the very last column as it might be account number or other reference
+            numeric_columns = []
+            for i, cell in enumerate(row):
                 if cell is None:
                     continue
                 cell_str = str(cell).strip()
-                # Try to parse as balance if it's a numeric value
                 potential_balance = parse_balance_string(cell_str)
                 if potential_balance is not None:
-                    balance = potential_balance
-                    print(f"DEBUG: Using numeric value from column {i} as balance: '{cell_str}' -> {balance}")
-                    break
+                    numeric_columns.append((i, potential_balance, cell_str))
+            
+            print(f"DEBUG: Found numeric columns: {[(i, val, text) for i, val, text in numeric_columns]}")
+            
+            # If we have multiple numeric columns, prefer the one that looks like a running balance
+            if len(numeric_columns) >= 2:
+                # Skip the last numeric column and use the second-to-last (usually running balance)
+                balance_col_idx, balance, balance_str = numeric_columns[-2]
+                print(f"DEBUG: Using second-to-last numeric column {balance_col_idx} as balance: '{balance_str}' -> {balance}")
+            elif len(numeric_columns) == 1:
+                # If only one numeric column, use it
+                balance_col_idx, balance, balance_str = numeric_columns[0]
+                print(f"DEBUG: Using only numeric column {balance_col_idx} as balance: '{balance_str}' -> {balance}")
+            else:
+                print("DEBUG: No numeric columns found")
         
         if balance is None:
             print("DEBUG: No balance found in row")
