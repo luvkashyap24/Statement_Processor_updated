@@ -154,32 +154,63 @@ def analyze_table_headers(header_row):
     if not header_row:
         return header_mapping
     
+    # Debug: Print actual headers found
+    print(f"DEBUG: Found headers: {[str(h).strip() if h else 'None' for h in header_row]}")
+    
     for i, header in enumerate(header_row):
         if header is None:
             continue
             
         header_str = str(header).strip().upper()
+        print(f"DEBUG: Analyzing column {i}: '{header_str}'")
+        
+        # Identify date columns (check first to prioritize)
+        if any(keyword in header_str for keyword in [
+            'DATE', 'TXN DATE', 'TRANSACTION DATE', 'TXN_DATE', 'TRANS DATE',
+            'VALUE DATE', 'POSTING DATE', 'DATE OF TRANSACTION', 'DATED'
+        ]):
+            header_mapping['date_col'] = i
+            print(f"DEBUG: Identified DATE column at index {i}: '{header_str}'")
+            
+        # Identify balance columns with comprehensive keywords
+        elif any(keyword in header_str for keyword in [
+            'BALANCE', 'BAL', 'CLOSING', 'CLOSING BALANCE', 'RUNNING BALANCE',
+            'AVAILABLE BALANCE', 'CURRENT BALANCE', 'OUTSTANDING BALANCE',
+            'AMOUNT BALANCE', 'BALANCE AMOUNT', 'CLOSING BAL', 'CL BAL',
+            'RUNNING BAL', 'CURR BAL', 'AVAIL BAL', 'END BALANCE'
+        ]):
+            header_mapping['balance_col'] = i
+            print(f"DEBUG: Identified BALANCE column at index {i}: '{header_str}'")
+            
+        # Identify credit columns  
+        elif any(keyword in header_str for keyword in [
+            'CREDIT', 'CR', 'DEPOSIT', 'DEPOSITS', 'CREDITS',
+            'CREDIT AMOUNT', 'CREDIT AMT', 'CR AMT', 'AMOUNT CREDIT',
+            'INWARD', 'RECEIPTS', 'MONEY IN', 'FUND TRANSFER IN'
+        ]):
+            header_mapping['credit_col'] = i
+            print(f"DEBUG: Identified CREDIT column at index {i}: '{header_str}'")
         
         # Identify debit columns (kept for reference but not used for balance extraction)
-        if any(keyword in header_str for keyword in ['DEBIT', 'DR', 'WITHDRAWAL', 'WITHDRAW']):
+        elif any(keyword in header_str for keyword in [
+            'DEBIT', 'DR', 'WITHDRAWAL', 'WITHDRAW', 'WITHDRAWALS',
+            'DEBIT AMOUNT', 'DEBIT AMT', 'DR AMT', 'AMOUNT DEBIT',
+            'OUTWARD', 'PAYMENTS', 'MONEY OUT', 'FUND TRANSFER OUT'
+        ]):
             header_mapping['debit_col'] = i
-        
-        # Identify credit columns  
-        elif any(keyword in header_str for keyword in ['CREDIT', 'CR', 'DEPOSIT']):
-            header_mapping['credit_col'] = i
-            
-        # Identify balance columns
-        elif any(keyword in header_str for keyword in ['BALANCE', 'BAL', 'CLOSING']):
-            header_mapping['balance_col'] = i
-            
-        # Identify date columns
-        elif any(keyword in header_str for keyword in ['DATE', 'TXN DATE', 'TRANSACTION DATE']):
-            header_mapping['date_col'] = i
+            print(f"DEBUG: Identified DEBIT column at index {i}: '{header_str}'")
             
         # Identify reference/ID columns to exclude
-        elif any(keyword in header_str for keyword in ['REF', 'REFERENCE', 'CHEQUE', 'CHQUE', 'CHQ', 'INSTRUMENT', 'UTR', 'TXN ID', 'SERIAL', 'NO.']):
+        elif any(keyword in header_str for keyword in [
+            'REF', 'REFERENCE', 'CHEQUE', 'CHQUE', 'CHQ', 'INSTRUMENT', 
+            'UTR', 'TXN ID', 'SERIAL', 'NO.', 'REF NO', 'REFERENCE NO',
+            'TRANSACTION ID', 'ID', 'SERIAL NO', 'SR NO', 'SLIP NO',
+            'VOUCHER NO', 'RECEIPT NO', 'CHEQUE NO', 'CHECK NO'
+        ]):
             header_mapping['reference_cols'].append(i)
+            print(f"DEBUG: Identified REFERENCE column at index {i}: '{header_str}'")
     
+    print(f"DEBUG: Final header mapping: {header_mapping}")
     return header_mapping
 
 def parse_transaction_row_with_headers(row, header_mapping, transaction_type='balance'):
@@ -235,12 +266,15 @@ def parse_transaction_row_with_headers(row, header_mapping, transaction_type='ba
         return None
 
 def parse_transaction_row(row):
-    """Parse a table row to extract transaction data."""
+    """Parse a table row to extract transaction data - fallback method when headers not detected."""
     try:
+        print(f"DEBUG: Parsing row (fallback): {[str(cell).strip() if cell else 'None' for cell in row[:5]]}")
+        
         # Try to find date in first column
         date_str = str(row[0]).strip() if row[0] else ""
         parsed_date = parse_date_string(date_str)
         if not parsed_date:
+            print(f"DEBUG: No valid date found in first column: '{date_str}'")
             return None
         
         # Look for balance column (prioritize balance over debit/credit)
@@ -254,15 +288,22 @@ def parse_transaction_row(row):
             cell_str = str(cell).strip().upper()
             
             # Look for balance indicators or balance amounts
-            if any(indicator in cell_str for indicator in ['BALANCE', 'BAL', 'CLOSING', 'CLOSING BALANCE']):
+            if any(indicator in cell_str for indicator in [
+                'BALANCE', 'BAL', 'CLOSING', 'CLOSING BALANCE', 'RUNNING BALANCE',
+                'AVAILABLE BALANCE', 'CURRENT BALANCE'
+            ]):
                 balance_str = str(cell).strip()
                 balance = parse_balance_string(balance_str)
+                print(f"DEBUG: Found balance indicator in column {i}: '{cell_str}' -> {balance}")
                 if balance is not None:
                     break
         
-        # If no explicit balance column found, look for numeric values that could be balance
+        # If no explicit balance column found, look for the last numeric column (usually balance)
         if balance is None:
-            for i, cell in enumerate(row):
+            print("DEBUG: No explicit balance column found, looking for numeric values")
+            # Start from the end and work backwards to find the last numeric column
+            for i in reversed(range(len(row))):
+                cell = row[i]
                 if cell is None:
                     continue
                 cell_str = str(cell).strip()
@@ -270,18 +311,24 @@ def parse_transaction_row(row):
                 potential_balance = parse_balance_string(cell_str)
                 if potential_balance is not None:
                     balance = potential_balance
+                    print(f"DEBUG: Using numeric value from column {i} as balance: '{cell_str}' -> {balance}")
                     break
         
         if balance is None:
+            print("DEBUG: No balance found in row")
             return None
+        
+        description = ' '.join([str(cell) for cell in row[1:-1] if cell and str(cell).strip()])
+        print(f"DEBUG: Successfully parsed balance transaction: date={parsed_date}, balance={balance}")
         
         return {
             'date': parsed_date,
             'balance': balance,
-            'description': ' '.join([str(cell) for cell in row[1:-1] if cell])
+            'description': description
         }
     
-    except Exception:
+    except Exception as e:
+        print(f"DEBUG: Error parsing transaction row: {str(e)}")
         return None
 
 def parse_transaction_line(line, transaction_type='balance'):
