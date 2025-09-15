@@ -29,7 +29,7 @@ def init_database():
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     
-    # Table for debit records (specific target dates)
+    # Table for balance records (specific target dates)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS balance_records (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,8 +68,8 @@ def init_database():
     conn.close()
 
 def parse_pdf_content(file_path):
-    """Parse PDF content to extract both debit and credit transaction data."""
-    debit_transactions = []
+    """Parse PDF content to extract both balance and credit transaction data."""
+    balance_transactions = []
     credit_transactions = []
     
     try:
@@ -87,15 +87,15 @@ def parse_pdf_content(file_path):
                             # Analyze headers to map columns
                             header_mapping = analyze_table_headers(table[0])
                             
-                            # Process if we can identify debit or credit columns
-                            if header_mapping.get('debit_col') is not None or header_mapping.get('credit_col') is not None:
+                            # Process if we can identify balance or credit columns
+                            if header_mapping.get('balance_col') is not None or header_mapping.get('credit_col') is not None:
                                 for row in table[1:]:  # Skip header row
                                     if row and len(row) >= 2:
-                                        # Parse debit transactions
-                                        if header_mapping.get('debit_col') is not None:
-                                            parsed_debit = parse_transaction_row_with_headers(row, header_mapping, 'debit')
-                                            if parsed_debit:
-                                                debit_transactions.append(parsed_debit)
+                                        # Parse balance transactions (for target dates)
+                                        if header_mapping.get('balance_col') is not None:
+                                            parsed_balance = parse_transaction_row_with_headers(row, header_mapping, 'balance')
+                                            if parsed_balance:
+                                                balance_transactions.append(parsed_balance)
                                         
                                         # Parse credit transactions
                                         if header_mapping.get('credit_col') is not None:
@@ -108,14 +108,14 @@ def parse_pdf_content(file_path):
                                     if row and len(row) >= 3:  # Minimum columns expected
                                         parsed_row = parse_transaction_row(row)
                                         if parsed_row:
-                                            debit_transactions.append(parsed_row)
+                                            balance_transactions.append(parsed_row)
                 
                 # Also try to parse from text lines as fallback
                 lines = text.split('\n')
                 for line in lines:
-                    parsed_debit = parse_transaction_line(line, 'debit')
-                    if parsed_debit:
-                        debit_transactions.append(parsed_debit)
+                    parsed_balance = parse_transaction_line(line, 'balance')
+                    if parsed_balance:
+                        balance_transactions.append(parsed_balance)
                     
                     parsed_credit = parse_transaction_line(line, 'credit')
                     if parsed_credit:
@@ -123,7 +123,7 @@ def parse_pdf_content(file_path):
     
     except Exception as e:
         print(f"Error parsing PDF: {str(e)}")
-        return {'debit': [], 'credit': []}
+        return {'balance': [], 'credit': []}
     
     # Remove duplicates and sort by date for both transaction types
     def remove_duplicates_and_sort(transactions):
@@ -137,7 +137,7 @@ def parse_pdf_content(file_path):
         return sorted(unique_transactions, key=lambda x: x['date'])
     
     return {
-        'debit': remove_duplicates_and_sort(debit_transactions),
+        'balance': remove_duplicates_and_sort(balance_transactions),
         'credit': remove_duplicates_and_sort(credit_transactions)
     }
 
@@ -160,7 +160,7 @@ def analyze_table_headers(header_row):
             
         header_str = str(header).strip().upper()
         
-        # Identify debit columns
+        # Identify debit columns (kept for reference but not used for balance extraction)
         if any(keyword in header_str for keyword in ['DEBIT', 'DR', 'WITHDRAWAL', 'WITHDRAW']):
             header_mapping['debit_col'] = i
         
@@ -182,7 +182,7 @@ def analyze_table_headers(header_row):
     
     return header_mapping
 
-def parse_transaction_row_with_headers(row, header_mapping, transaction_type='debit'):
+def parse_transaction_row_with_headers(row, header_mapping, transaction_type='balance'):
     """Parse a table row using header mapping for accurate column identification."""
     try:
         # Try to find date - safely handle mapped date column or fall back to first column
@@ -203,10 +203,10 @@ def parse_transaction_row_with_headers(row, header_mapping, transaction_type='de
         
         # Look for amount in the appropriate column based on transaction type
         amount = None
-        if transaction_type == 'debit':
-            debit_col = header_mapping.get('debit_col')
-            if debit_col is not None and debit_col < len(row) and row[debit_col]:
-                amount_str = str(row[debit_col]).strip()
+        if transaction_type == 'balance':
+            balance_col = header_mapping.get('balance_col')
+            if balance_col is not None and balance_col < len(row) and row[balance_col]:
+                amount_str = str(row[balance_col]).strip()
                 amount = parse_balance_string(amount_str)
         else:  # credit
             credit_col = header_mapping.get('credit_col')
@@ -214,11 +214,11 @@ def parse_transaction_row_with_headers(row, header_mapping, transaction_type='de
                 amount_str = str(row[credit_col]).strip()
                 amount = parse_balance_string(amount_str)
         
-        if amount is None or amount <= 0:
+        if amount is None:
             return None
         
         # Return appropriate structure based on transaction type
-        if transaction_type == 'debit':
+        if transaction_type == 'balance':
             return {
                 'date': parsed_date,
                 'balance': amount,
@@ -243,24 +243,34 @@ def parse_transaction_row(row):
         if not parsed_date:
             return None
         
-        # Look for debit column (prioritize debit over balance/credit)
+        # Look for balance column (prioritize balance over debit/credit)
         balance = None
         balance_str = ""
         
-        # Check each column for debit indicators, prioritizing debit columns
+        # Check each column for balance indicators, prioritizing balance columns
         for i, cell in enumerate(row):
             if cell is None:
                 continue
             cell_str = str(cell).strip().upper()
             
-            # Look for debit indicators or debit amounts
-            if any(indicator in cell_str for indicator in ['DEBIT', 'DR', 'WITHDRAWAL', 'OUT', 'WITHDRAW']):
+            # Look for balance indicators or balance amounts
+            if any(indicator in cell_str for indicator in ['BALANCE', 'BAL', 'CLOSING', 'CLOSING BALANCE']):
                 balance_str = str(cell).strip()
                 balance = parse_balance_string(balance_str)
                 if balance is not None:
                     break
         
-        # No fallback - only use explicitly identified debit columns
+        # If no explicit balance column found, look for numeric values that could be balance
+        if balance is None:
+            for i, cell in enumerate(row):
+                if cell is None:
+                    continue
+                cell_str = str(cell).strip()
+                # Try to parse as balance if it's a numeric value
+                potential_balance = parse_balance_string(cell_str)
+                if potential_balance is not None:
+                    balance = potential_balance
+                    break
         
         if balance is None:
             return None
@@ -274,7 +284,7 @@ def parse_transaction_row(row):
     except Exception:
         return None
 
-def parse_transaction_line(line, transaction_type='debit'):
+def parse_transaction_line(line, transaction_type='balance'):
     """Parse a text line to extract transaction data."""
     try:
         # Look for date patterns and balance patterns in the same line
@@ -297,33 +307,34 @@ def parse_transaction_line(line, transaction_type='debit'):
         if not parsed_date:
             return None
         
-        if transaction_type == 'debit':
-            # Prioritize debit patterns over balance patterns
-            debit_patterns = [
-                r'[Dd]ebit[:\s]*[\₹\$]?[\d,]+\.\d{2}',     # Debit: 1,234.56
-                r'[Dd][Rr][:\s]*[\₹\$]?[\d,]+\.\d{2}',     # DR: 1,234.56  
-                r'[Ww]ithdrawal[:\s]*[\₹\$]?[\d,]+\.\d{2}', # Withdrawal: 1,234.56
-                r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Dd][Rr]',      # 1,234.56 DR (Debit)
-                r'[\₹\$]?[\d,]+\.\d{2}[\s]*[Dd]ebit',      # 1,234.56 Debit
+        if transaction_type == 'balance':
+            # Look for balance patterns
+            balance_patterns = [
+                r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.?\d*',     # Balance: 1,234.56
+                r'[Bb][Aa][Ll][:\s]*[\₹\$]?[\d,]+\.?\d*',   # BAL: 1,234.56  
+                r'[Cc]losing[:\s]*[\₹\$]?[\d,]+\.?\d*',     # Closing: 1,234.56
+                r'[\₹\$]?[\d,]+\.?\d*[\s]*[Bb]al',          # 1,234.56 Bal
+                r'[\₹\$]?[\d,]+\.?\d*[\s]*[Bb]alance',      # 1,234.56 Balance
             ]
             
-            # Skip lines that clearly indicate balance/credit without debit context
-            if re.search(r'[Bb]alance[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
-                return None
-            if re.search(r'[Cc]redit[:\s]*[\₹\$]?[\d,]+\.\d{2}', line) and 'DEBIT' not in line.upper():
-                return None
-            
-            # Find debit amount in line
+            # Find balance amount in line
             amount = None
-            for pattern in debit_patterns:
+            for pattern in balance_patterns:
                 amount_match = re.search(pattern, line)
                 if amount_match:
                     # Extract just the numeric part
-                    numeric_part = re.search(r'[\₹\$]?[\d,]+\.\d{2}', amount_match.group())
+                    numeric_part = re.search(r'[\₹\$]?[\d,]+\.?\d*', amount_match.group())
                     if numeric_part:
                         amount = parse_balance_string(numeric_part.group())
                         if amount is not None:
                             break
+            
+            # If no explicit balance pattern found, look for any numeric value at end of line
+            if amount is None:
+                # Look for numeric values that could be balance
+                numeric_match = re.search(r'[\₹\$]?[\d,]+\.?\d*$', line.strip())
+                if numeric_match:
+                    amount = parse_balance_string(numeric_match.group())
             
             if amount is None:
                 return None
@@ -532,23 +543,23 @@ def find_credit_for_date(transactions, target_date):
         return None, None
 
 def process_pdf_and_store_data(file_path):
-    """Process the PDF file and store both debit and credit data in the database."""
+    """Process the PDF file and store both balance and credit data in the database."""
     # Parse the PDF
     parsed_data = parse_pdf_content(file_path)
     
-    if not parsed_data or (not parsed_data.get('debit') and not parsed_data.get('credit')):
+    if not parsed_data or (not parsed_data.get('balance') and not parsed_data.get('credit')):
         return False, "No transaction data found in the PDF"
     
-    debit_transactions = parsed_data.get('debit', [])
+    balance_transactions = parsed_data.get('balance', [])
     credit_transactions = parsed_data.get('credit', [])
     
-    # Group debit transactions by month/year
-    debit_monthly_data = {}
-    for transaction in debit_transactions:
+    # Group balance transactions by month/year
+    balance_monthly_data = {}
+    for transaction in balance_transactions:
         month_key = (transaction['date'].year, transaction['date'].month)
-        if month_key not in debit_monthly_data:
-            debit_monthly_data[month_key] = []
-        debit_monthly_data[month_key].append(transaction)
+        if month_key not in balance_monthly_data:
+            balance_monthly_data[month_key] = []
+        balance_monthly_data[month_key].append(transaction)
     
     # Group credit transactions by month/year
     credit_monthly_data = {}
@@ -558,20 +569,20 @@ def process_pdf_and_store_data(file_path):
             credit_monthly_data[month_key] = []
         credit_monthly_data[month_key].append(transaction)
     
-    # Process each month for both debit and credit data
+    # Process each month for both balance and credit data
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     
-    debit_records_added = 0
+    balance_records_added = 0
     credit_records_added = 0
     
     try:
-        # Process debit transactions
-        for (year, month), month_transactions in debit_monthly_data.items():
+        # Process balance transactions
+        for (year, month), month_transactions in balance_monthly_data.items():
             target_dates = get_target_dates_for_month(year, month)
             
             for target_day, target_date in target_dates:
-                balance, actual_date = find_balance_for_date(debit_transactions, target_date)
+                balance, actual_date = find_balance_for_date(balance_transactions, target_date)
                 
                 if balance is not None and actual_date is not None:
                     cursor.execute('''
@@ -579,7 +590,7 @@ def process_pdf_and_store_data(file_path):
                         (month, year, date_checked, actual_date_used, balance)
                         VALUES (?, ?, ?, ?, ?)
                     ''', (month, year, target_day, actual_date.isoformat(), balance))
-                    debit_records_added += 1
+                    balance_records_added += 1
         
         # Process ALL credit transactions (not just target dates)
         # First, check existing records to prevent duplicates
@@ -612,7 +623,7 @@ def process_pdf_and_store_data(file_path):
                     credit_records_added += 1
         
         conn.commit()
-        return True, f"Successfully processed {debit_records_added} debit records and {credit_records_added} credit records"
+        return True, f"Successfully processed {balance_records_added} balance records and {credit_records_added} credit records"
     
     except Exception as e:
         conn.rollback()
