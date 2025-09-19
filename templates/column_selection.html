@@ -230,7 +230,7 @@
                         
                         <form method="post" action="/process_columns" id="columnForm">
                             <div class="row">
-                                <div class="col-md-6 mb-4">
+                                <div class="col-md-4 mb-4">
                                     <label for="credit_position" class="form-label fw-bold">Credit Column Position</label>
                                     <input type="number" class="form-control" id="credit_position" name="credit_position" 
                                            min="1" max="{{ sample_data.total_columns if sample_data else 10 }}" required
@@ -238,12 +238,25 @@
                                     <div class="form-text">Position of the column containing credit/deposit amounts</div>
                                 </div>
                                 
-                                <div class="col-md-6 mb-4">
+                                <div class="col-md-4 mb-4">
                                     <label for="balance_position" class="form-label fw-bold">Balance Column Position</label>
                                     <input type="number" class="form-control" id="balance_position" name="balance_position" 
                                            min="1" max="{{ sample_data.total_columns if sample_data else 10 }}" required
                                            placeholder="e.g., 1">
                                     <div class="form-text">Position of the column containing account balance</div>
+                                </div>
+                                
+                                <div class="col-md-4 mb-4">
+                                    <label for="date_format" class="form-label fw-bold">Date Format in PDF</label>
+                                    <select class="form-control" id="date_format" name="date_format" required>
+                                        <option value="">Select date format</option>
+                                        <option value="DD/MM/YYYY">DD/MM/YYYY (e.g., 15/08/2024)</option>
+                                        <option value="MM/DD/YYYY">MM/DD/YYYY (e.g., 08/15/2024)</option>
+                                        <option value="DD-MM-YYYY">DD-MM-YYYY (e.g., 15-08-2024)</option>
+                                        <option value="MM-DD-YYYY">MM-DD-YYYY (e.g., 08-15-2024)</option>
+                                        <option value="YYYY-MM-DD">YYYY-MM-DD (e.g., 2024-08-15)</option>
+                                    </select>
+                                    <div class="form-text">Choose the date format used in your bank statement</div>
                                 </div>
                             </div>
                             
@@ -275,10 +288,11 @@
         document.getElementById('columnForm').addEventListener('submit', function(e) {
             const creditPos = document.getElementById('credit_position').value;
             const balancePos = document.getElementById('balance_position').value;
+            const dateFormat = document.getElementById('date_format').value;
             
-            if (!creditPos || !balancePos) {
+            if (!creditPos || !balancePos || !dateFormat) {
                 e.preventDefault();
-                alert('Please specify both Credit and Balance column positions.');
+                alert('Please specify Credit column, Balance column positions, and Date format.');
                 return;
             }
             

@@ -67,8 +67,8 @@ def init_database():
     conn.commit()
     conn.close()
 
-def parse_pdf_content_with_positions(file_path, balance_position, credit_position):
-    """Parse PDF content using user-specified column positions (counting from right)."""
+def parse_pdf_content_with_positions(file_path, balance_position, credit_position, date_format="DD/MM/YYYY"):
+    """Parse PDF content using user-specified column positions and date format (counting from right)."""
     balance_transactions = []
     credit_transactions = []
     
@@ -87,11 +87,11 @@ def parse_pdf_content_with_positions(file_path, balance_position, credit_positio
                             # Process all rows - don't assume first row is header
                             for row in table:
                                 if row and len(row) >= max(balance_position, credit_position):
-                                    parsed_balance = parse_row_with_positions(row, balance_position, credit_position, 'balance')
+                                    parsed_balance = parse_row_with_positions(row, balance_position, credit_position, 'balance', date_format)
                                     if parsed_balance:
                                         balance_transactions.append(parsed_balance)
                                     
-                                    parsed_credit = parse_row_with_positions(row, balance_position, credit_position, 'credit')
+                                    parsed_credit = parse_row_with_positions(row, balance_position, credit_position, 'credit', date_format)
                                     if parsed_credit:
                                         credit_transactions.append(parsed_credit)
     
@@ -115,8 +115,8 @@ def parse_pdf_content_with_positions(file_path, balance_position, credit_positio
         'credit': remove_duplicates_and_sort(credit_transactions)
     }
 
-def parse_row_with_positions(row, balance_position, credit_position, transaction_type):
-    """Parse a table row using user-specified column positions."""
+def parse_row_with_positions(row, balance_position, credit_position, transaction_type, date_format="DD/MM/YYYY"):
+    """Parse a table row using user-specified column positions and date format."""
     try:
         # Validate row has enough columns
         if not row or len(row) < max(balance_position, credit_position):
@@ -128,7 +128,7 @@ def parse_row_with_positions(row, balance_position, credit_position, transaction
         for i, cell in enumerate(row):
             if cell:
                 date_str = str(cell).strip()
-                parsed_date = parse_date_string(date_str)
+                parsed_date = parse_date_string(date_str, date_format)
                 if parsed_date:
                     date_column_idx = i
                     break
@@ -559,11 +559,20 @@ def parse_transaction_line(line, transaction_type='balance'):
     except Exception:
         return None
 
-def parse_date_string(date_str):
-    """Parse various date formats into a datetime object with DD/MM/YYYY priority."""
+def parse_date_string(date_str, date_format="DD/MM/YYYY"):
+    """Parse date string using the specified format."""
     date_str = date_str.strip()
     
-    # First try unambiguous formats
+    # Map user-friendly format names to Python format strings
+    format_mapping = {
+        'DD/MM/YYYY': '%d/%m/%Y',
+        'MM/DD/YYYY': '%m/%d/%Y',
+        'DD-MM-YYYY': '%d-%m-%Y',
+        'MM-DD-YYYY': '%m-%d-%Y',
+        'YYYY-MM-DD': '%Y-%m-%d'
+    }
+    
+    # First try unambiguous formats that don't depend on day/month position
     unambiguous_formats = [
         '%Y-%m-%d',              # YYYY-MM-DD
         '%d %B %Y', '%d %b %Y',  # DD Month YYYY, DD Mon YYYY
@@ -576,36 +585,29 @@ def parse_date_string(date_str):
         except ValueError:
             continue
     
-    # For DD/MM/YYYY and MM/DD/YYYY formats - prioritize DD/MM/YYYY (international standard)
-    if '/' in date_str or '-' in date_str:
-        parts = date_str.replace('-', '/').split('/')
-        if len(parts) == 3 and all(part.isdigit() for part in parts):
-            first_num, second_num, year = parts
-            first_num, second_num, year = int(first_num), int(second_num), int(year)
-            
-            # Convert 2-digit years to 4-digit
-            if year < 100:
-                year = 2000 + year if year < 50 else 1900 + year
-            
-            # FORCE DD/MM/YYYY format (first_num = day, second_num = month)
-            try:
-                if second_num > 12 or first_num > 31:
-                    return None
-                return datetime(year, second_num, first_num).date()
-            except ValueError:
-                return None
+    # Use the user-specified format
+    python_format = format_mapping.get(date_format, '%d/%m/%Y')
     
-    # Fall back to explicit DD/MM format only
-    fallback_formats = [
-        '%d/%m/%Y',  # DD/MM/YYYY only
-        '%d-%m-%Y',  # DD-MM-YYYY only
-    ]
+    try:
+        return datetime.strptime(date_str, python_format).date()
+    except ValueError:
+        pass
     
-    for fmt in fallback_formats:
+    # If the exact format fails, try the alternate separator
+    if date_format in ['DD/MM/YYYY', 'MM/DD/YYYY']:
+        # Try with dash separator
+        alternate_format = python_format.replace('/', '-')
         try:
-            return datetime.strptime(date_str, fmt).date()
+            return datetime.strptime(date_str, alternate_format).date()
         except ValueError:
-            continue
+            pass
+    elif date_format in ['DD-MM-YYYY', 'MM-DD-YYYY']:
+        # Try with slash separator
+        alternate_format = python_format.replace('-', '/')
+        try:
+            return datetime.strptime(date_str, alternate_format).date()
+        except ValueError:
+            pass
     
     return None
 
@@ -747,10 +749,10 @@ def find_credit_for_date(transactions, target_date):
     else:
         return None, None
 
-def process_pdf_with_columns(file_path, balance_position, credit_position):
-    """Process PDF with user-specified column positions (counting from right)."""
-    # Parse the PDF with column positions
-    parsed_data = parse_pdf_content_with_positions(file_path, balance_position, credit_position)
+def process_pdf_with_columns(file_path, balance_position, credit_position, date_format):
+    """Process PDF with user-specified column positions and date format (counting from right)."""
+    # Parse the PDF with column positions and date format
+    parsed_data = parse_pdf_content_with_positions(file_path, balance_position, credit_position, date_format)
     
     if not parsed_data or (not parsed_data.get('balance') and not parsed_data.get('credit')):
         return False, "No transaction data found in the PDF"
@@ -1108,13 +1110,14 @@ def process_columns():
         return redirect(url_for('index'))
     
     try:
-        # Get column positions from form
+        # Get column positions and date format from form
         balance_position = request.form.get('balance_position', type=int)
         credit_position = request.form.get('credit_position', type=int)
+        date_format = request.form.get('date_format')
         
-        # Validate column positions
-        if not balance_position or not credit_position:
-            flash('Please specify both Balance and Credit column positions.', 'error')
+        # Validate column positions and date format
+        if not balance_position or not credit_position or not date_format:
+            flash('Please specify Balance column, Credit column positions, and Date format.', 'error')
             return redirect(url_for('index'))
             
         if balance_position < 1 or credit_position < 1:
@@ -1127,8 +1130,8 @@ def process_columns():
         
         file_path = session['pdf_file_path']
         
-        # Process the PDF with specified column positions
-        success, message = process_pdf_with_columns(file_path, balance_position, credit_position)
+        # Process the PDF with specified column positions and date format
+        success, message = process_pdf_with_columns(file_path, balance_position, credit_position, date_format)
         
         # Clean up uploaded file
         try:
