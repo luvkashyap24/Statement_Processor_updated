@@ -560,17 +560,71 @@ def parse_transaction_line(line, transaction_type='balance'):
         return None
 
 def parse_date_string(date_str):
-    """Parse various date formats into a datetime object."""
-    date_formats = [
-        '%m/%d/%Y', '%d/%m/%Y',  # MM/DD/YYYY, DD/MM/YYYY
-        '%m-%d-%Y', '%d-%m-%Y',  # MM-DD-YYYY, DD-MM-YYYY
-        '%Y-%m-%d',              # YYYY-MM-DD
-        '%d %B %Y', '%d %b %Y',  # DD Month YYYY, DD Mon YYYY
-    ]
-    
+    """Parse various date formats into a datetime object with smart format detection."""
     date_str = date_str.strip()
     
-    for fmt in date_formats:
+    # First try unambiguous formats
+    unambiguous_formats = [
+        '%Y-%m-%d',              # YYYY-MM-DD
+        '%d %B %Y', '%d %b %Y',  # DD Month YYYY, DD Mon YYYY
+        '%B %d, %Y', '%b %d, %Y', # Month DD, YYYY
+    ]
+    
+    for fmt in unambiguous_formats:
+        try:
+            return datetime.strptime(date_str, fmt).date()
+        except ValueError:
+            continue
+    
+    # For ambiguous DD/MM/YYYY vs MM/DD/YYYY formats, use smart detection
+    if '/' in date_str or '-' in date_str:
+        parts = date_str.replace('-', '/').split('/')
+        if len(parts) == 3 and all(part.isdigit() for part in parts):
+            day_month, month_day, year = parts
+            day_month, month_day, year = int(day_month), int(month_day), int(year)
+            
+            # Convert 2-digit years to 4-digit
+            if year < 100:
+                year = 2000 + year if year < 50 else 1900 + year
+            
+            # Smart detection logic
+            # If first number > 12, it must be DD/MM/YYYY
+            if day_month > 12:
+                try:
+                    return datetime(year, month_day, day_month).date()
+                except ValueError:
+                    return None
+            
+            # If second number > 12, it must be MM/DD/YYYY  
+            elif month_day > 12:
+                try:
+                    return datetime(year, day_month, month_day).date()
+                except ValueError:
+                    return None
+            
+            # Both numbers <= 12, ambiguous case
+            # For bank statements, DD/MM/YYYY is more common internationally
+            # Try DD/MM/YYYY first, then MM/DD/YYYY
+            else:
+                # Try DD/MM/YYYY first (international standard)
+                try:
+                    return datetime(year, month_day, day_month).date()
+                except ValueError:
+                    pass
+                
+                # Fall back to MM/DD/YYYY (US format)
+                try:
+                    return datetime(year, day_month, month_day).date()
+                except ValueError:
+                    pass
+    
+    # Fall back to trying all formats if smart detection fails
+    fallback_formats = [
+        '%d/%m/%Y', '%m/%d/%Y',  # DD/MM/YYYY, MM/DD/YYYY (DD/MM first)
+        '%d-%m-%Y', '%m-%d-%Y',  # DD-MM-YYYY, MM-DD-YYYY (DD-MM first)
+    ]
+    
+    for fmt in fallback_formats:
         try:
             return datetime.strptime(date_str, fmt).date()
         except ValueError:
