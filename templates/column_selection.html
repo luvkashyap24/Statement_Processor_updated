@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Column Selection - Bank Statement Processor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            margin-top: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .main-title {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .table-preview {
+            max-height: 400px;
+            overflow-y: auto;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .column-number {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: bold;
+            text-align: center;
+            padding: 8px;
+            border-radius: 5px;
+            margin-bottom: 2px;
+            font-size: 0.9rem;
+        }
+        
+        .sample-cell {
+            padding: 8px;
+            border: 1px solid #ddd;
+            background: rgba(255, 255, 255, 0.8);
+            word-wrap: break-word;
+            max-width: 200px;
+            font-size: 0.85rem;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(102, 126, 234, 0.4);
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+        
+        .btn-outline-secondary {
+            border: 2px solid #6c757d;
+            color: #6c757d;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-outline-secondary:hover {
+            background: #6c757d;
+            color: white;
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(108, 117, 125, 0.3);
+        }
+        
+        .form-control {
+            border-radius: 15px;
+            border: 2px solid #e9ecef;
+            padding: 12px 20px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        
+        .alert {
+            border-radius: 15px;
+            border: none;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .position-info {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        .created-by {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+            z-index: 1000;
+            animation: slideIn 1s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row">
+            <div class="col-lg-10 mx-auto">
+                <!-- Header -->
+                <div class="text-center mb-4">
+                    <h1 class="display-5 fw-bold main-title">Column Selection</h1>
+                    <p class="lead text-muted">Please specify which columns contain your Credit and Balance data</p>
+                    <p class="text-muted">File: <strong>{{ filename }}</strong></p>
+                </div>
+
+                <!-- Instructions -->
+                <div class="position-info">
+                    <h5 class="text-center mb-3">📊 How to Count Column Positions</h5>
+                    <div class="row text-center">
+                        <div class="col-md-6">
+                            <p><strong>Position counting starts from the RIGHT:</strong></p>
+                            <p>Last column (rightmost) = Position <span class="badge bg-primary">1</span></p>
+                            <p>Second-to-last column = Position <span class="badge bg-primary">2</span></p>
+                            <p>Third-to-last column = Position <span class="badge bg-primary">3</span></p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Look for these columns:</strong></p>
+                            <p><span class="badge bg-success">Credit:</span> CREDIT, DEPOSIT, MONEY IN</p>
+                            <p><span class="badge bg-info">Balance:</span> BALANCE, CLOSING BAL, RUNNING BALANCE</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Preview -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">📋 PDF Table Preview</h5>
+                        <p class="card-text text-muted mb-0">Sample rows from your bank statement</p>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-preview">
+                            {% if sample_data and sample_data.sample_rows %}
+                                <!-- Column Numbers -->
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            {% for i in range(sample_data.total_columns) %}
+                                            <td class="column-number">
+                                                {% set position = sample_data.total_columns - i %}
+                                                Position {{ position }}
+                                            </td>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for row in sample_data.sample_rows %}
+                                        <tr>
+                                            {% for cell in row %}
+                                            <td class="sample-cell">
+                                                {{ cell if cell else "-" }}
+                                            </td>
+                                            {% endfor %}
+                                            {% if row|length < sample_data.total_columns %}
+                                                {% for i in range(sample_data.total_columns - row|length) %}
+                                                <td class="sample-cell">-</td>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            {% else %}
+                                <div class="text-center p-4">
+                                    <p class="text-muted">No table data found in PDF</p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column Selection Form -->
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-4">🎯 Specify Column Positions</h5>
+                        
+                        <form method="post" action="/process_columns" id="columnForm">
+                            <div class="row">
+                                <div class="col-md-6 mb-4">
+                                    <label for="credit_position" class="form-label fw-bold">Credit Column Position</label>
+                                    <input type="number" class="form-control" id="credit_position" name="credit_position" 
+                                           min="1" max="{{ sample_data.total_columns if sample_data else 10 }}" required
+                                           placeholder="e.g., 2">
+                                    <div class="form-text">Position of the column containing credit/deposit amounts</div>
+                                </div>
+                                
+                                <div class="col-md-6 mb-4">
+                                    <label for="balance_position" class="form-label fw-bold">Balance Column Position</label>
+                                    <input type="number" class="form-control" id="balance_position" name="balance_position" 
+                                           min="1" max="{{ sample_data.total_columns if sample_data else 10 }}" required
+                                           placeholder="e.g., 1">
+                                    <div class="form-text">Position of the column containing account balance</div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-center">
+                                <a href="/" class="btn btn-outline-secondary me-3">
+                                    ← Upload Different PDF
+                                </a>
+                                <button type="submit" class="btn btn-primary btn-lg px-5">
+                                    Process PDF with Selected Columns
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Created by Lokesh Badge -->
+    <div class="created-by">
+        Created by Lokesh ✨
+    </div>
+    
+    <script>
+        // Form validation
+        document.getElementById('columnForm').addEventListener('submit', function(e) {
+            const creditPos = document.getElementById('credit_position').value;
+            const balancePos = document.getElementById('balance_position').value;
+            
+            if (!creditPos || !balancePos) {
+                e.preventDefault();
+                alert('Please specify both Credit and Balance column positions.');
+                return;
+            }
+            
+            if (creditPos === balancePos) {
+                e.preventDefault();
+                alert('Credit and Balance columns cannot be the same. Please select different positions.');
+                return;
+            }
+            
+            // Show loading state
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing PDF...';
+        });
+    </script>
+</body>
+</html>

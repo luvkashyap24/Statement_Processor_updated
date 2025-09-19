@@ -67,6 +67,96 @@ def init_database():
     conn.commit()
     conn.close()
 
+def parse_pdf_content_with_positions(file_path, balance_position, credit_position):
+    """Parse PDF content using user-specified column positions (counting from right)."""
+    balance_transactions = []
+    credit_transactions = []
+    
+    try:
+        with pdfplumber.open(file_path) as pdf:
+            for page_num, page in enumerate(pdf.pages):
+                text = page.extract_text()
+                if not text:
+                    continue
+                
+                # Extract tables if available
+                tables = page.extract_tables()
+                if tables:
+                    for table in tables:
+                        if len(table) > 1:  # Must have header and data rows
+                            for row in table[1:]:  # Skip header row
+                                if row and len(row) >= max(balance_position, credit_position):
+                                    parsed_balance = parse_row_with_positions(row, balance_position, credit_position, 'balance')
+                                    if parsed_balance:
+                                        balance_transactions.append(parsed_balance)
+                                    
+                                    parsed_credit = parse_row_with_positions(row, balance_position, credit_position, 'credit')
+                                    if parsed_credit:
+                                        credit_transactions.append(parsed_credit)
+    
+    except Exception as e:
+        print(f"Error parsing PDF: {str(e)}")
+        return {'balance': [], 'credit': []}
+    
+    # Remove duplicates and sort by date for both transaction types
+    def remove_duplicates_and_sort(transactions):
+        unique_transactions = []
+        seen = set()
+        for transaction in transactions:
+            key = (transaction['date'], transaction.get('balance', transaction.get('credit_amount', 0)))
+            if key not in seen:
+                seen.add(key)
+                unique_transactions.append(transaction)
+        return sorted(unique_transactions, key=lambda x: x['date'])
+    
+    return {
+        'balance': remove_duplicates_and_sort(balance_transactions),
+        'credit': remove_duplicates_and_sort(credit_transactions)
+    }
+
+def parse_row_with_positions(row, balance_position, credit_position, transaction_type):
+    """Parse a table row using user-specified column positions."""
+    try:
+        # Try to find date in first column
+        date_str = str(row[0]).strip() if row[0] else ""
+        parsed_date = parse_date_string(date_str)
+        if not parsed_date:
+            return None
+        
+        # Convert position from right to index from left
+        # Position 1 (rightmost) = index -1, Position 2 = index -2, etc.
+        if transaction_type == 'balance':
+            balance_idx = len(row) - balance_position
+            if 0 <= balance_idx < len(row) and row[balance_idx]:
+                balance_str = str(row[balance_idx]).strip()
+                balance = parse_balance_string(balance_str)
+                if balance is not None:
+                    description = ' '.join([str(cell) for cell in row[1:-2] if cell and str(cell).strip()])
+                    return {
+                        'date': parsed_date,
+                        'balance': balance,
+                        'description': description
+                    }
+        
+        elif transaction_type == 'credit':
+            credit_idx = len(row) - credit_position
+            if 0 <= credit_idx < len(row) and row[credit_idx]:
+                credit_str = str(row[credit_idx]).strip()
+                credit_amount = parse_balance_string(credit_str)
+                if credit_amount is not None and credit_amount > 0:
+                    description = ' '.join([str(cell) for cell in row[1:-2] if cell and str(cell).strip()])
+                    return {
+                        'date': parsed_date,
+                        'credit_amount': credit_amount,
+                        'description': description
+                    }
+    
+    except Exception as e:
+        print(f"Error parsing row: {str(e)}")
+        return None
+    
+    return None
+
 def parse_pdf_content(file_path):
     """Parse PDF content to extract both balance and credit transaction data."""
     balance_transactions = []
@@ -602,6 +692,95 @@ def find_credit_for_date(transactions, target_date):
     else:
         return None, None
 
+def process_pdf_with_columns(file_path, balance_position, credit_position):
+    """Process PDF with user-specified column positions (counting from right)."""
+    # Parse the PDF with column positions
+    parsed_data = parse_pdf_content_with_positions(file_path, balance_position, credit_position)
+    
+    if not parsed_data or (not parsed_data.get('balance') and not parsed_data.get('credit')):
+        return False, "No transaction data found in the PDF"
+    
+    balance_transactions = parsed_data.get('balance', [])
+    credit_transactions = parsed_data.get('credit', [])
+    
+    # Group balance transactions by month/year
+    balance_monthly_data = {}
+    for transaction in balance_transactions:
+        month_key = (transaction['date'].year, transaction['date'].month)
+        if month_key not in balance_monthly_data:
+            balance_monthly_data[month_key] = []
+        balance_monthly_data[month_key].append(transaction)
+    
+    # Group credit transactions by month/year
+    credit_monthly_data = {}
+    for transaction in credit_transactions:
+        month_key = (transaction['date'].year, transaction['date'].month)
+        if month_key not in credit_monthly_data:
+            credit_monthly_data[month_key] = []
+        credit_monthly_data[month_key].append(transaction)
+    
+    # Process each month for both balance and credit data
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+    
+    balance_records_added = 0
+    credit_records_added = 0
+    
+    try:
+        # Process balance transactions
+        for (year, month), month_transactions in balance_monthly_data.items():
+            target_dates = get_target_dates_for_month(year, month)
+            
+            for target_day, target_date in target_dates:
+                balance, actual_date = find_balance_for_date(balance_transactions, target_date)
+                
+                if balance is not None and actual_date is not None:
+                    cursor.execute('''
+                        INSERT INTO balance_records 
+                        (month, year, date_checked, actual_date_used, balance)
+                        VALUES (?, ?, ?, ?, ?)
+                    ''', (month, year, target_day, actual_date.isoformat(), balance))
+                    balance_records_added += 1
+        
+        # Process ALL credit transactions (not just target dates)
+        # First, check existing records to prevent duplicates
+        for transaction in credit_transactions:
+            if transaction.get('credit_amount') and transaction['credit_amount'] > 0:
+                # Check if this exact transaction already exists
+                cursor.execute('''
+                    SELECT COUNT(*) FROM credit_records 
+                    WHERE transaction_date = ? AND credit_amount = ? AND description = ?
+                ''', (
+                    transaction['date'].isoformat(),
+                    transaction['credit_amount'],
+                    transaction.get('description', '')
+                ))
+                
+                exists = cursor.fetchone()[0] > 0
+                
+                if not exists:
+                    cursor.execute('''
+                        INSERT INTO credit_records 
+                        (transaction_date, credit_amount, description, month, year)
+                        VALUES (?, ?, ?, ?, ?)
+                    ''', (
+                        transaction['date'].isoformat(),
+                        transaction['credit_amount'],
+                        transaction.get('description', ''),
+                        transaction['date'].month,
+                        transaction['date'].year
+                    ))
+                    credit_records_added += 1
+        
+        conn.commit()
+        return True, f"Successfully processed {balance_records_added} balance records and {credit_records_added} credit records"
+    
+    except Exception as e:
+        conn.rollback()
+        return False, f"Database error: {str(e)}"
+    finally:
+        conn.close()
+
 def process_pdf_and_store_data(file_path):
     """Process the PDF file and store both balance and credit data in the database."""
     # Parse the PDF
@@ -691,6 +870,28 @@ def process_pdf_and_store_data(file_path):
     
     finally:
         conn.close()
+
+def get_pdf_sample_data(file_path):
+    """Extract sample data from PDF to show table structure to user."""
+    try:
+        with pdfplumber.open(file_path) as pdf:
+            for page_num, page in enumerate(pdf.pages):
+                tables = page.extract_tables()
+                if tables:
+                    for table in tables:
+                        if len(table) > 1:  # Must have header and data rows
+                            # Get first few rows as sample
+                            sample_rows = table[:5]  # Show first 5 rows
+                            return {
+                                'headers': table[0] if table[0] else [],
+                                'sample_rows': sample_rows,
+                                'total_columns': len(table[0]) if table[0] else 0
+                            }
+    except Exception as e:
+        print(f"Error extracting sample data: {str(e)}")
+        return None
+    
+    return None
 
 def get_all_credit_records():
     """Retrieve ALL credit records from the database grouped by month/year."""
@@ -816,21 +1017,25 @@ def upload_file():
         file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
         file.save(file_path)
         
-        # Process the PDF
-        success, message = process_pdf_and_store_data(file_path)
+        # Store file path in session for later processing
+        session['pdf_file_path'] = file_path
+        session['pdf_filename'] = unique_filename
         
-        # Delete the uploaded file for security
-        try:
-            os.remove(file_path)
-        except OSError:
-            pass  # File deletion failed, but continue
+        # Get sample data from PDF to show user the table structure
+        sample_data = get_pdf_sample_data(file_path)
         
-        if success:
-            flash(message, 'success')
+        if sample_data:
+            return render_template('column_selection.html', 
+                                 sample_data=sample_data,
+                                 filename=filename)
         else:
-            flash(f'Processing failed: {message}', 'error')
-        
-        return redirect(url_for('results'))
+            flash('Could not read PDF table structure. Please check your PDF format.', 'error')
+            # Clean up file
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+            return redirect(url_for('index'))
     
     except Exception as e:
         flash(f'An error occurred: {str(e)}', 'error')
@@ -839,6 +1044,48 @@ def upload_file():
 @app.route('/favicon.ico')
 def favicon():
     return '', 204
+
+@app.route('/process_columns', methods=['POST'])
+def process_columns():
+    """Process PDF with user-specified column positions."""
+    if 'pdf_file_path' not in session:
+        flash('No PDF file found. Please upload again.', 'error')
+        return redirect(url_for('index'))
+    
+    try:
+        # Get column positions from form
+        balance_position = request.form.get('balance_position', type=int)
+        credit_position = request.form.get('credit_position', type=int)
+        
+        if not balance_position or not credit_position:
+            flash('Please specify both Balance and Credit column positions.', 'error')
+            return redirect(url_for('index'))
+        
+        file_path = session['pdf_file_path']
+        
+        # Process the PDF with specified column positions
+        success, message = process_pdf_with_columns(file_path, balance_position, credit_position)
+        
+        # Clean up uploaded file
+        try:
+            os.remove(file_path)
+        except OSError:
+            pass
+        
+        # Clear session data
+        session.pop('pdf_file_path', None)
+        session.pop('pdf_filename', None)
+        
+        if success:
+            flash(message, 'success')
+        else:
+            flash(f'Processing failed: {message}', 'error')
+            
+        return redirect(url_for('results'))
+        
+    except Exception as e:
+        flash(f'An error occurred: {str(e)}', 'error')
+        return redirect(url_for('index'))
 
 @app.route('/results')
 def results():
