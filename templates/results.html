@@ -5,56 +5,198 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bank Statement Results - Balance Data</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --success-gradient: linear-gradient(135deg, #56ab2f 0%, #a8e6cf 100%);
+            --danger-gradient: linear-gradient(135deg, #dc3545 0%, #ff6b6b 100%);
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --shadow-light: 0 8px 32px rgba(0, 0, 0, 0.1);
+            --shadow-heavy: 0 20px 60px rgba(0, 0, 0, 0.15);
+            --border-radius: 20px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--primary-gradient);
             min-height: 100vh;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+            line-height: 1.6;
+            overflow-x: hidden;
         }
-        
-        .container {
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 20px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-            backdrop-filter: blur(10px);
-            margin-top: 30px;
-            margin-bottom: 30px;
+
+        .main-container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-heavy);
+            margin: 20px auto;
+            max-width: 1400px;
+            min-height: calc(100vh - 40px);
         }
-        
+
         .main-title {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--primary-gradient);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            margin-bottom: 0.5rem;
         }
-        
-        .table-responsive {
-            border-radius: 15px;
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+
+        .lead-text {
+            font-size: clamp(1rem, 2.5vw, 1.25rem);
+            color: #6c757d;
+            margin-bottom: 2rem;
+        }
+
+        /* Enhanced Button Styles */
+        .btn-modern {
+            border-radius: 50px;
+            padding: 12px 30px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: var(--transition);
+            border: none;
+            position: relative;
             overflow: hidden;
+            min-width: 140px;
         }
-        
-        .balance-positive {
-            color: #28a745;
-            font-weight: bold;
-            text-shadow: 0 1px 2px rgba(40, 167, 69, 0.2);
+
+        .btn-modern::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
         }
-        
-        .balance-negative {
-            color: #dc3545;
-            font-weight: bold;
-            text-shadow: 0 1px 2px rgba(220, 53, 69, 0.2);
+
+        .btn-modern:hover::before {
+            left: 100%;
         }
-        
-        .month-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+
+        .btn-primary-modern {
+            background: var(--primary-gradient);
             color: white;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary-modern:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+
+        .btn-danger-modern {
+            background: var(--danger-gradient);
+            color: white;
+            box-shadow: 0 8px 25px rgba(220, 53, 69, 0.3);
+        }
+
+        .btn-danger-modern:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(220, 53, 69, 0.4);
+            color: white;
+        }
+
+        /* Enhanced Statistics Cards */
+        .stats-container {
+            background: var(--primary-gradient);
+            border-radius: var(--border-radius);
+            padding: 2rem;
+            margin-bottom: 3rem;
+            box-shadow: var(--shadow-heavy);
             position: relative;
             overflow: hidden;
         }
-        
-        .month-header::before {
+
+        .stats-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+            animation: shimmer 4s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: var(--transition);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 1rem;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px) scale(1.05);
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .stat-number {
+            font-size: clamp(1.8rem, 4vw, 2.5rem);
+            font-weight: 700;
+            color: white;
+            display: block;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-label {
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: 500;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+
+        /* Enhanced Card Styles */
+        .data-card {
+            background: var(--glass-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-light);
+            border: none;
+            margin-bottom: 2rem;
+            transition: var(--transition);
+            overflow: hidden;
+        }
+
+        .data-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-heavy);
+        }
+
+        .card-header-modern {
+            background: var(--primary-gradient);
+            color: white;
+            padding: 1.5rem 2rem;
+            border: none;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-header-success {
+            background: var(--success-gradient);
+        }
+
+        .card-header-modern::before {
             content: '';
             position: absolute;
             top: 0;
@@ -64,132 +206,221 @@
             background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
             transition: left 0.6s ease;
         }
-        
-        .month-header:hover::before {
+
+        .card-header-modern:hover::before {
             left: 100%;
         }
-        
-        .date-column {
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-            font-weight: 600;
-        }
-        
-        .balance-card {
-            transition: all 0.3s ease;
-            border: none;
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-        }
-        
-        .balance-card:hover {
-            transform: translateY(-8px) scale(1.02);
-            box-shadow: 0 25px 50px rgba(102, 126, 234, 0.2);
-        }
-        
-        .no-data {
-            text-align: center;
-            padding: 80px 20px;
-            color: #6c757d;
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
-            border-radius: 20px;
-        }
-        
-        .summary-stats {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 20px;
-            padding: 30px;
-            margin-bottom: 40px;
-            box-shadow: 0 15px 35px rgba(102, 126, 234, 0.3);
-            position: relative;
+
+        /* Enhanced Table Styles */
+        .table-container {
+            border-radius: 0 0 var(--border-radius) var(--border-radius);
             overflow: hidden;
         }
-        
-        .summary-stats::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
-            animation: shimmer 3s infinite;
+
+        .table-modern {
+            margin: 0;
+            background: white;
         }
-        
-        @keyframes shimmer {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(100%); }
-        }
-        
-        .btn-outline-primary {
-            border: 2px solid #667eea;
-            color: #667eea;
-            border-radius: 25px;
-            padding: 12px 30px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            transition: all 0.3s ease;
-        }
-        
-        .btn-outline-primary:hover {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-color: #764ba2;
-            color: white;
-            transform: translateY(-3px);
-            box-shadow: 0 15px 30px rgba(102, 126, 234, 0.3);
-        }
-        
-        .btn-outline-danger {
-            border: 2px solid #dc3545;
-            color: #dc3545;
-            border-radius: 25px;
-            padding: 12px 30px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            transition: all 0.3s ease;
-        }
-        
-        .btn-outline-danger:hover {
-            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-            border-color: #c82333;
-            color: white;
-            transform: translateY(-3px);
-            box-shadow: 0 15px 30px rgba(220, 53, 69, 0.3);
-        }
-        
-        .card {
+
+        .table-modern thead th {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
             border: none;
-            border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-            backdrop-filter: blur(10px);
-            background: rgba(255, 255, 255, 0.95);
+            padding: 1rem;
+            font-weight: 600;
+            color: #495057;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
-        
-        .alert {
+
+        .table-modern tbody td {
+            padding: 1rem;
+            border: none;
+            border-bottom: 1px solid #f1f3f4;
+            vertical-align: middle;
+        }
+
+        .table-modern tbody tr {
+            transition: var(--transition);
+        }
+
+        .table-modern tbody tr:hover {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+            transform: scale(1.01);
+        }
+
+        /* Mobile-First Responsive Design */
+        @media (max-width: 768px) {
+            .main-container {
+                margin: 10px;
+                border-radius: 15px;
+                min-height: calc(100vh - 20px);
+            }
+
+            .stats-container {
+                padding: 1.5rem;
+                margin-bottom: 2rem;
+            }
+
+            .stat-card {
+                padding: 1rem;
+                margin-bottom: 0.5rem;
+            }
+
+            .btn-modern {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+                margin-bottom: 0.5rem;
+                width: 100%;
+            }
+
+            .table-responsive-stack {
+                display: block;
+                width: 100%;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .table-stack {
+                border: none;
+            }
+
+            .table-stack thead {
+                display: none;
+            }
+
+            .table-stack tbody,
+            .table-stack tr,
+            .table-stack td {
+                display: block;
+                width: 100%;
+            }
+
+            .table-stack tr {
+                background: white;
+                border: 1px solid #e9ecef;
+                border-radius: 10px;
+                margin-bottom: 1rem;
+                padding: 1rem;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            }
+
+            .table-stack td {
+                padding: 0.5rem 0;
+                border: none;
+                position: relative;
+                padding-left: 35%;
+            }
+
+            .table-stack td::before {
+                content: attr(data-label);
+                position: absolute;
+                left: 0;
+                width: 30%;
+                font-weight: 600;
+                color: #495057;
+                font-size: 0.85rem;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+
+            .card-header-modern {
+                padding: 1rem 1.5rem;
+            }
+
+            .card-header-modern h3 {
+                font-size: 1.2rem;
+                line-height: 1.3;
+            }
+        }
+
+        @media (max-width: 576px) {
+            .main-container {
+                margin: 5px;
+                border-radius: 10px;
+            }
+
+            .stats-container {
+                padding: 1rem;
+            }
+
+            .stat-number {
+                font-size: 1.8rem;
+            }
+
+            .table-stack td {
+                padding-left: 40%;
+            }
+
+            .table-stack td::before {
+                width: 35%;
+            }
+        }
+
+        /* Balance amount styling */
+        .balance-positive {
+            color: #28a745;
+            font-weight: 700;
+            text-shadow: 0 1px 3px rgba(40, 167, 69, 0.3);
+        }
+
+        .balance-negative {
+            color: #dc3545;
+            font-weight: 700;
+            text-shadow: 0 1px 3px rgba(220, 53, 69, 0.3);
+        }
+
+        .credit-amount {
+            color: #28a745;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        /* Alert styles */
+        .alert-modern {
             border-radius: 15px;
             border: none;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            box-shadow: var(--shadow-light);
+            backdrop-filter: blur(10px);
         }
-        
+
+        /* No data state */
+        .no-data-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            background: var(--glass-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-light);
+        }
+
+        .no-data-icon {
+            font-size: 4rem;
+            color: #6c757d;
+            margin-bottom: 2rem;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* Created by badge */
         .created-by {
             position: fixed;
             bottom: 20px;
             right: 20px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--primary-gradient);
             color: white;
             padding: 10px 20px;
             border-radius: 25px;
             font-size: 0.9rem;
             font-weight: 600;
-            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+            box-shadow: var(--shadow-light);
             z-index: 1000;
             animation: slideIn 1s ease-out;
         }
-        
+
         @keyframes slideIn {
             from {
                 transform: translateX(100%);
@@ -200,280 +431,424 @@
                 opacity: 1;
             }
         }
-        
-        .text-gradient {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+
+        @media (max-width: 576px) {
+            .created-by {
+                bottom: 10px;
+                right: 10px;
+                padding: 8px 15px;
+                font-size: 0.8rem;
+            }
         }
-        
-        .credit-header {
-            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-            color: white;
-            position: relative;
-            overflow: hidden;
+
+        /* Loading animations */
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
         }
-        
-        .credit-header::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            transition: left 0.6s ease;
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
-        
-        .credit-header:hover::before {
-            left: 100%;
+
+        /* Additional responsive utilities */
+        .text-responsive {
+            font-size: clamp(0.9rem, 2vw, 1rem);
         }
-        
-        .table-hover tbody tr:hover {
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
-            transform: scale(1.01);
-            transition: all 0.2s ease;
-        }
-        
-        .stat-number {
-            font-size: 2.5rem;
-            font-weight: 700;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+        .heading-responsive {
+            font-size: clamp(1.2rem, 3vw, 1.5rem);
         }
     </style>
 </head>
-<body class="bg-light">
-    <div class="container py-5">
-        <!-- Header -->
-        <div class="text-center mb-5">
-            <h1 class="display-4 fw-bold main-title">Transaction Results</h1>
-            <p class="lead text-muted">Account balances and credit transactions extracted from your bank statement</p>
-            <div class="d-flex justify-content-center gap-3 mt-4">
-                <a href="/" class="btn btn-outline-primary">
-                    ← Upload New PDF
-                </a>
+<body>
+    <div class="container-fluid p-0">
+        <div class="main-container">
+            <div class="p-4 p-md-5">
+                <!-- Header -->
+                <div class="text-center mb-4 mb-md-5 fade-in">
+                    <h1 class="main-title">
+                        <i class="fas fa-chart-line me-3"></i>Transaction Results
+                    </h1>
+                    <p class="lead-text">Account balances and credit transactions extracted from your bank statement</p>
+                    
+                    <!-- Action Buttons -->
+                    <div class="d-flex flex-column flex-md-row justify-content-center gap-3 mt-4">
+                        <a href="/" class="btn btn-modern btn-primary-modern">
+                            <i class="fas fa-upload me-2"></i>Upload New PDF
+                        </a>
+                        {% if balance_records %}
+                        <form method="post" action="/clear_data" class="d-inline" 
+                              onsubmit="return confirm('Are you sure you want to clear all data? This action cannot be undone.');">
+                            <button type="submit" class="btn btn-modern btn-danger-modern">
+                                <i class="fas fa-trash-alt me-2"></i>Clear All Data
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-modern alert-dismissible fade show" role="alert">
+                                <i class="fas fa-{{ 'check-circle' if category == 'success' else 'exclamation-triangle' }} me-2"></i>
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
                 {% if balance_records %}
-                <form method="post" action="/clear_data" class="d-inline" 
-                      onsubmit="return confirm('Are you sure you want to clear all data? This action cannot be undone.');">
-                    <button type="submit" class="btn btn-outline-danger">
-                        Clear All Data
-                    </button>
-                </form>
+                    <!-- Enhanced Summary Statistics -->
+                    <div class="stats-container fade-in">
+                        <div class="row g-3 g-md-4">
+                            <div class="col-6 col-lg-3">
+                                <div class="stat-card">
+                                    <div class="stat-number">{{ balance_records|length }}</div>
+                                    <div class="stat-label">Months Processed</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-lg-3">
+                                <div class="stat-card">
+                                    <div class="stat-number">{{ balance_records.values() | selectattr('balances') | map(attribute='balances') | map('length') | sum }}</div>
+                                    <div class="stat-label">Balance Records</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-lg-3">
+                                <div class="stat-card">
+                                    <div class="stat-number">{% set total_credit_count = 0 %}{% for month_data in credit_records.values() %}{% set total_credit_count = total_credit_count + month_data.credits|length %}{% endfor %}{{ total_credit_count }}</div>
+                                    <div class="stat-label">Credit Records</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-lg-3">
+                                <div class="stat-card">
+                                    <div class="stat-number">₹{% set all_balances = [] %}{% for month_data in balance_records.values() %}{% for balance_info in month_data.balances.values() %}{% set _ = all_balances.append(balance_info.balance) %}{% endfor %}{% endfor %}{% if all_balances %}{{ "%.0f"|format(all_balances|max) }}{% else %}0{% endif %}</div>
+                                    <div class="stat-label">Highest Balance</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Balance Tables -->
+                    <div class="mb-5">
+                        <h2 class="heading-responsive text-center mb-4">
+                            <i class="fas fa-calendar-alt me-2"></i>Monthly Balance Records
+                        </h2>
+                        
+                        {% for month_key in balance_records.keys()|sort(reverse=True) %}
+                            {% set month_data = balance_records[month_key] %}
+                            <div class="data-card fade-in">
+                                <div class="card-header-modern">
+                                    <h3 class="mb-0 text-center">
+                                        <i class="fas fa-calendar me-2"></i>
+                                        {% set month_names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
+                                        {{ month_names[month_data.month] }} {{ month_data.year }}
+                                    </h3>
+                                </div>
+                                <div class="table-container">
+                                    <!-- Desktop Table -->
+                                    <div class="d-none d-md-block">
+                                        <table class="table table-modern">
+                                            <thead>
+                                                <tr>
+                                                    <th><i class="fas fa-bullseye me-2"></i>Target Date</th>
+                                                    <th><i class="fas fa-calendar-check me-2"></i>Actual Date Used</th>
+                                                    <th class="text-end"><i class="fas fa-rupee-sign me-2"></i>Balance Amount</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% set target_dates = [1, 5, 10, 15, 20, 25] %}
+                                                {% for target_date in target_dates %}
+                                                    <tr>
+                                                        <td>
+                                                            <strong class="text-primary">{{ target_date }}{% if target_date == 1 %}st{% elif target_date in [21, 31] %}st{% elif target_date in [2, 22] %}nd{% elif target_date in [3, 23] %}rd{% else %}th{% endif %}</strong>
+                                                        </td>
+                                                        {% if target_date in month_data.balances %}
+                                                            {% set balance_info = month_data.balances[target_date] %}
+                                                            <td class="text-responsive">{{ balance_info.actual_date }}</td>
+                                                            <td class="text-end">
+                                                                <span class="{{ 'balance-positive' if balance_info.balance >= 0 else 'balance-negative' }}">
+                                                                    ₹{{ "%.2f"|format(balance_info.balance) }}
+                                                                </span>
+                                                            </td>
+                                                        {% else %}
+                                                            <td class="text-muted text-responsive">No data available</td>
+                                                            <td class="text-end text-muted">-</td>
+                                                        {% endif %}
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- Mobile Stacked Table -->
+                                    <div class="d-md-none p-3">
+                                        {% set target_dates = [1, 5, 10, 15, 20, 25] %}
+                                        {% for target_date in target_dates %}
+                                            <div class="table-stack">
+                                                <div class="table-stack" style="background: white; border: 1px solid #e9ecef; border-radius: 10px; margin-bottom: 1rem; padding: 1rem;">
+                                                    <div data-label="Target Date" style="padding: 0.5rem 0; border-bottom: 1px solid #f1f3f4;">
+                                                        <strong class="text-primary">{{ target_date }}{% if target_date == 1 %}st{% elif target_date in [21, 31] %}st{% elif target_date in [2, 22] %}nd{% elif target_date in [3, 23] %}rd{% else %}th{% endif %}</strong>
+                                                    </div>
+                                                    {% if target_date in month_data.balances %}
+                                                        {% set balance_info = month_data.balances[target_date] %}
+                                                        <div data-label="Actual Date" style="padding: 0.5rem 0; border-bottom: 1px solid #f1f3f4;">
+                                                            {{ balance_info.actual_date }}
+                                                        </div>
+                                                        <div data-label="Balance" style="padding: 0.5rem 0;">
+                                                            <span class="{{ 'balance-positive' if balance_info.balance >= 0 else 'balance-negative' }}">
+                                                                ₹{{ "%.2f"|format(balance_info.balance) }}
+                                                            </span>
+                                                        </div>
+                                                    {% else %}
+                                                        <div data-label="Actual Date" style="padding: 0.5rem 0; border-bottom: 1px solid #f1f3f4;">
+                                                            <span class="text-muted">No data available</span>
+                                                        </div>
+                                                        <div data-label="Balance" style="padding: 0.5rem 0;">
+                                                            <span class="text-muted">-</span>
+                                                        </div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Credit Transaction Results -->
+                    {% if credit_records %}
+                        <div class="mb-5">
+                            <h2 class="heading-responsive text-center mb-4 text-success">
+                                <i class="fas fa-plus-circle me-2"></i>Credit Transaction Results
+                            </h2>
+                            
+                            {% for month_key in credit_records.keys()|sort(reverse=True) %}
+                                {% set month_data = credit_records[month_key] %}
+                                <div class="data-card fade-in">
+                                    <div class="card-header-modern card-header-success">
+                                        <h3 class="mb-0 text-center">
+                                            <i class="fas fa-calendar me-2"></i>
+                                            {% set month_names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
+                                            {{ month_names[month_data.month] }} {{ month_data.year }}
+                                        </h3>
+                                        <p class="text-center mb-0 mt-2 text-responsive">
+                                            <i class="fas fa-list me-2"></i>{{ month_data.credits|length }} entries • 
+                                            <i class="fas fa-rupee-sign me-1"></i>{{ "%.2f"|format(month_data.total) }} total
+                                        </p>
+                                    </div>
+                                    <div class="table-container">
+                                        <!-- Desktop Table -->
+                                        <div class="d-none d-md-block">
+                                            <table class="table table-modern">
+                                                <thead>
+                                                    <tr>
+                                                        <th><i class="fas fa-calendar me-2"></i>Date</th>
+                                                        <th><i class="fas fa-file-alt me-2"></i>Description</th>
+                                                        <th class="text-end"><i class="fas fa-rupee-sign me-2"></i>Credit Amount</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for credit_info in month_data.credits %}
+                                                        <tr>
+                                                            <td class="text-responsive">
+                                                                <strong>{{ credit_info.date.strftime('%d %b %Y') if credit_info.date else 'N/A' }}</strong>
+                                                            </td>
+                                                            <td class="text-muted text-responsive">
+                                                                {{ credit_info.description[:50] + '...' if credit_info.description|length > 50 else credit_info.description }}
+                                                            </td>
+                                                            <td class="text-end">
+                                                                <span class="credit-amount">
+                                                                    ₹{{ "%.2f"|format(credit_info.credit_amount) }}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    {% endfor %}
+                                                    {% if month_data.credits|length == 0 %}
+                                                        <tr>
+                                                            <td colspan="3" class="text-center text-muted py-4">
+                                                                <i class="fas fa-inbox me-2"></i>No credit transactions found for this month
+                                                            </td>
+                                                        </tr>
+                                                    {% endif %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        
+                                        <!-- Mobile Stacked Table -->
+                                        <div class="d-md-none p-3">
+                                            {% for credit_info in month_data.credits %}
+                                                <div style="background: white; border: 1px solid #e9ecef; border-radius: 10px; margin-bottom: 1rem; padding: 1rem;">
+                                                    <div data-label="Date" style="padding: 0.5rem 0; border-bottom: 1px solid #f1f3f4;">
+                                                        <strong>{{ credit_info.date.strftime('%d %b %Y') if credit_info.date else 'N/A' }}</strong>
+                                                    </div>
+                                                    <div data-label="Description" style="padding: 0.5rem 0; border-bottom: 1px solid #f1f3f4;">
+                                                        <span class="text-muted">{{ credit_info.description }}</span>
+                                                    </div>
+                                                    <div data-label="Amount" style="padding: 0.5rem 0;">
+                                                        <span class="credit-amount">
+                                                            ₹{{ "%.2f"|format(credit_info.credit_amount) }}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            {% endfor %}
+                                            {% if month_data.credits|length == 0 %}
+                                                <div class="text-center text-muted py-4">
+                                                    <i class="fas fa-inbox me-2"></i>No credit transactions found for this month
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                            
+                            <!-- Credit Summary -->
+                            <div class="data-card">
+                                <div class="card-header-modern card-header-success">
+                                    <h3 class="mb-0 text-center">
+                                        <i class="fas fa-chart-pie me-2"></i>Credit Summary - All Transactions
+                                    </h3>
+                                </div>
+                                <div class="p-4">
+                                    <div class="row g-3 g-md-4">
+                                        <div class="col-6 col-md-3">
+                                            <div class="text-center">
+                                                <div class="h3 text-success mb-1">₹{{ "%.2f"|format(total_credits) }}</div>
+                                                <p class="text-responsive text-muted mb-0">Total Credits</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            {% set all_credits = [] %}
+                                            {% for month_data in credit_records.values() %}
+                                                {% for credit_info in month_data.credits %}
+                                                    {% set _ = all_credits.append(credit_info.credit_amount) %}
+                                                {% endfor %}
+                                            {% endfor %}
+                                            <div class="text-center">
+                                                <div class="h3 text-success mb-1">₹{{ "%.2f"|format(all_credits|max) if all_credits else "0.00" }}</div>
+                                                <p class="text-responsive text-muted mb-0">Highest Credit</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <div class="text-center">
+                                                <div class="h3 text-success mb-1">₹{{ "%.2f"|format(total_credits / all_credits|length) if all_credits else "0.00" }}</div>
+                                                <p class="text-responsive text-muted mb-0">Average Credit</p>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <div class="text-center">
+                                                <div class="h3 text-success mb-1">{{ all_credits|length if all_credits else 0 }}</div>
+                                                <p class="text-responsive text-muted mb-0">Total Entries</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <!-- Legend -->
+                    <div class="data-card">
+                        <div class="p-4">
+                            <h5 class="heading-responsive mb-3">
+                                <i class="fas fa-info-circle me-2"></i>How it works:
+                            </h5>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <ul class="list-unstyled mb-0">
+                                        <li class="mb-2 text-responsive">
+                                            <i class="fas fa-bullseye text-primary me-2"></i>
+                                            <strong>Target Date:</strong> The specific day we're looking for (1st, 5th, 10th, 15th, 20th, 25th)
+                                        </li>
+                                        <li class="mb-2 text-responsive">
+                                            <i class="fas fa-calendar-check text-info me-2"></i>
+                                            <strong>Actual Date Used:</strong> If exact date isn't available, we use the nearest earlier date
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="col-md-6">
+                                    <ul class="list-unstyled mb-0">
+                                        <li class="mb-2 text-responsive">
+                                            <i class="fas fa-rupee-sign text-success me-2"></i>
+                                            <strong>Balance Amount:</strong> Account balance on that date
+                                        </li>
+                                        <li class="mb-2 text-responsive">
+                                            <i class="fas fa-plus-circle text-success me-2"></i>
+                                            <strong>Credit Entries:</strong> Every credit transaction found in the statement
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                {% else %}
+                    <!-- Enhanced No Data State -->
+                    <div class="no-data-state fade-in">
+                        <div class="no-data-icon">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <h3 class="heading-responsive text-muted mb-3">No Balance Records Found</h3>
+                        <p class="text-responsive text-muted mb-4">Upload a PDF bank statement to extract and view balance data</p>
+                        <a href="/" class="btn btn-modern btn-primary-modern btn-lg">
+                            <i class="fas fa-upload me-2"></i>Upload Your First PDF
+                        </a>
+                    </div>
                 {% endif %}
             </div>
         </div>
-
-        <!-- Flash Messages -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        {% if balance_records %}
-            <!-- Summary Statistics -->
-            <div class="summary-stats">
-                <div class="row text-center">
-                    <div class="col-md-3 mb-3 mb-md-0">
-                        <div class="stat-number">{{ balance_records|length }}</div>
-                        <p class="mb-0">Months Processed</p>
-                    </div>
-                    <div class="col-md-3 mb-3 mb-md-0">
-                        <div class="stat-number">{{ balance_records.values() | selectattr('balances') | map(attribute='balances') | map('length') | sum }}</div>
-                        <p class="mb-0">Balance Records</p>
-                    </div>
-                    <div class="col-md-3 mb-3 mb-md-0">
-                        <div class="stat-number">{% set total_credit_count = 0 %}{% for month_data in credit_records.values() %}{% set total_credit_count = total_credit_count + month_data.credits|length %}{% endfor %}{{ total_credit_count }}</div>
-                        <p class="mb-0">Credit Records</p>
-                    </div>
-                    <div class="col-md-3 mb-3 mb-md-0">
-                        <div class="stat-number">6</div>
-                        <p class="mb-0">Target Dates</p>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="stat-number">{% set all_balances = [] %}{% for month_data in balance_records.values() %}{% for balance_info in month_data.balances.values() %}{% set _ = all_balances.append(balance_info.balance) %}{% endfor %}{% endfor %}{% if all_balances %}₹{{ "%.2f"|format(all_balances|max) }}{% else %}₹0.00{% endif %}</div>
-                        <p class="mb-0">Highest Balance</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Monthly Balance Tables -->
-            {% for month_key in balance_records.keys()|sort(reverse=True) %}
-                {% set month_data = balance_records[month_key] %}
-                <div class="card balance-card mb-4">
-                    <div class="card-header month-header">
-                        <h3 class="card-title mb-0 text-center">
-                            {% set month_names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
-                            {{ month_names[month_data.month] }} {{ month_data.year }}
-                        </h3>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th class="date-column">Target Date</th>
-                                        <th>Actual Date Used</th>
-                                        <th class="text-end">Balance Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% set target_dates = [1, 5, 10, 15, 20, 25] %}
-                                    {% for target_date in target_dates %}
-                                        <tr>
-                                            <td class="date-column">
-                                                <strong>{{ target_date }}{% if target_date == 1 %}st{% elif target_date == 5 %}th{% elif target_date == 10 %}th{% elif target_date == 15 %}th{% elif target_date == 20 %}th{% elif target_date == 25 %}th{% endif %}</strong>
-                                            </td>
-                                            {% if target_date in month_data.balances %}
-                                                {% set balance_info = month_data.balances[target_date] %}
-                                                <td>{{ balance_info.actual_date }}</td>
-                                                <td class="text-end">
-                                                    <span class="{{ 'balance-positive' if balance_info.balance >= 0 else 'balance-negative' }}">
-                                                        ₹{{ "%.2f"|format(balance_info.balance) }}
-                                                    </span>
-                                                </td>
-                                            {% else %}
-                                                <td class="text-muted">No data available</td>
-                                                <td class="text-end text-muted">-</td>
-                                            {% endif %}
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            {% endfor %}
-
-            <!-- Monthly Credit Tables -->
-            {% if credit_records %}
-                <div class="row mt-5 mb-4">
-                    <div class="col-12">
-                        <h2 class="display-5 fw-bold text-success text-center">Credit Transaction Results</h2>
-                        <p class="lead text-muted text-center">Credit amounts extracted from your bank statement</p>
-                    </div>
-                </div>
-                
-                {% for month_key in credit_records.keys()|sort(reverse=True) %}
-                    {% set month_data = credit_records[month_key] %}
-                    <div class="card balance-card mb-4" style="border-color: #28a745;">
-                        <div class="card-header" style="background-color: #d4edda;">
-                            <h3 class="card-title mb-0 text-center text-success">
-                                {% set month_names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}
-                                {{ month_names[month_data.month] }} {{ month_data.year }} - All Credit Transactions ({{ month_data.credits|length }} entries)
-                            </h3>
-                            <p class="text-center text-success mb-0 mt-2">Monthly Total: ₹{{ "%.2f"|format(month_data.total) }}</p>
-                        </div>
-                        <div class="card-body p-0">
-                            <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead class="table-success">
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Description</th>
-                                            <th class="text-end">Credit Amount</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for credit_info in month_data.credits %}
-                                            <tr>
-                                                <td>
-                                                    <strong>{{ credit_info.date.strftime('%d %b %Y') if credit_info.date else 'N/A' }}</strong>
-                                                </td>
-                                                <td class="text-muted">{{ credit_info.description }}</td>
-                                                <td class="text-end">
-                                                    <span class="text-success fw-bold">
-                                                        ₹{{ "%.2f"|format(credit_info.credit_amount) }}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                        {% if month_data.credits|length == 0 %}
-                                            <tr>
-                                                <td colspan="3" class="text-center text-muted py-4">No credit transactions found for this month</td>
-                                            </tr>
-                                        {% endif %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
-                
-                <!-- Credit Summary -->
-                <div class="card mt-4" style="border-color: #28a745;">
-                    <div class="card-body" style="background-color: #f8f9fa;">
-                        <h5 class="card-title text-success">Credit Summary - All Transactions</h5>
-                        <div class="row text-center">
-                            <div class="col-md-4">
-                                <h4 class="text-success">₹{{ "%.2f"|format(total_credits) }}</h4>
-                                <p class="mb-0">Total Credits</p>
-                            </div>
-                            <div class="col-md-4">
-                                {% set all_credits = [] %}
-                                {% for month_data in credit_records.values() %}
-                                    {% for credit_info in month_data.credits %}
-                                        {% set _ = all_credits.append(credit_info.credit_amount) %}
-                                    {% endfor %}
-                                {% endfor %}
-                                <h4 class="text-success">₹{{ "%.2f"|format(all_credits|max) if all_credits else "0.00" }}</h4>
-                                <p class="mb-0">Highest Credit</p>
-                            </div>
-                            <div class="col-md-4">
-                                <h4 class="text-success">₹{{ "%.2f"|format(total_credits / all_credits|length) if all_credits else "0.00" }}</h4>
-                                <p class="mb-0">Average Credit</p>
-                            </div>
-                        </div>
-                        <div class="row text-center mt-3">
-                            <div class="col-md-12">
-                                <h4 class="text-success">{{ all_credits|length if all_credits else 0 }}</h4>
-                                <p class="mb-0">Total Credit Entries</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- Legend -->
-            <div class="card mt-4">
-                <div class="card-body">
-                    <h5 class="card-title">How it works:</h5>
-                    <ul class="mb-0">
-                        <li><strong>Target Date:</strong> The specific day of the month we're looking for (1st, 5th, 10th, 15th, 20th, 25th)</li>
-                        <li><strong>Actual Date Used:</strong> If the exact target date isn't available, we use the transaction from the nearest earlier date</li>
-                        <li><strong>Balance Amount:</strong> The account balance on that date</li>
-                        <li><strong>All Credit Entries:</strong> Every single credit transaction found in the bank statement</li>
-                        <li><span class="balance-positive">Green</span> indicates positive amounts, <span class="balance-negative">red</span> indicates negative amounts</li>
-                    </ul>
-                </div>
-            </div>
-
-        {% else %}
-            <!-- No Data State -->
-            <div class="card">
-                <div class="card-body no-data">
-                    <div class="text-muted fs-1 mb-4">📊</div>
-                    <h3 class="text-muted">No Balance Records Found</h3>
-                    <p class="text-muted mb-4">Upload a PDF bank statement to extract and view balance data</p>
-                    <a href="/" class="btn btn-primary btn-lg">
-                        Upload Your First PDF
-                    </a>
-                </div>
-            </div>
-        {% endif %}
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     
     <!-- Created by Lokesh Badge -->
     <div class="created-by">
-        Created by Lokesh ✨
+        <i class="fas fa-code me-2"></i>Created by Lokesh ✨
     </div>
+
+    <script>
+        // Add fade-in animation to cards as they come into view
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                }
+            });
+        }, observerOptions);
+
+        // Observe all data cards
+        document.querySelectorAll('.data-card').forEach(card => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+            card.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+            observer.observe(card);
+        });
+
+        // Add smooth scrolling
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
 </body>
 </html>
