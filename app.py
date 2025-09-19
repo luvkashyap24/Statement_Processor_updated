@@ -117,6 +117,10 @@ def parse_pdf_content_with_positions(file_path, balance_position, credit_positio
 def parse_row_with_positions(row, balance_position, credit_position, transaction_type):
     """Parse a table row using user-specified column positions."""
     try:
+        # Validate row has enough columns
+        if not row or len(row) < max(balance_position, credit_position):
+            return None
+            
         # Try to find date in first column
         date_str = str(row[0]).strip() if row[0] else ""
         parsed_date = parse_date_string(date_str)
@@ -125,13 +129,26 @@ def parse_row_with_positions(row, balance_position, credit_position, transaction
         
         # Convert position from right to index from left
         # Position 1 (rightmost) = index -1, Position 2 = index -2, etc.
+        balance_idx = len(row) - balance_position
+        credit_idx = len(row) - credit_position
+        
+        # Validate indices are within bounds
+        if balance_idx < 0 or credit_idx < 0:
+            return None
+        
+        # Build description excluding date column (0) and amount columns
+        excluded_indices = {0, balance_idx, credit_idx}
+        description_parts = []
+        for i, cell in enumerate(row):
+            if i not in excluded_indices and cell and str(cell).strip():
+                description_parts.append(str(cell).strip())
+        description = ' '.join(description_parts)
+        
         if transaction_type == 'balance':
-            balance_idx = len(row) - balance_position
             if 0 <= balance_idx < len(row) and row[balance_idx]:
                 balance_str = str(row[balance_idx]).strip()
                 balance = parse_balance_string(balance_str)
                 if balance is not None:
-                    description = ' '.join([str(cell) for cell in row[1:-2] if cell and str(cell).strip()])
                     return {
                         'date': parsed_date,
                         'balance': balance,
@@ -139,12 +156,10 @@ def parse_row_with_positions(row, balance_position, credit_position, transaction
                     }
         
         elif transaction_type == 'credit':
-            credit_idx = len(row) - credit_position
             if 0 <= credit_idx < len(row) and row[credit_idx]:
                 credit_str = str(row[credit_idx]).strip()
                 credit_amount = parse_balance_string(credit_str)
                 if credit_amount is not None and credit_amount > 0:
-                    description = ' '.join([str(cell) for cell in row[1:-2] if cell and str(cell).strip()])
                     return {
                         'date': parsed_date,
                         'credit_amount': credit_amount,
@@ -1057,8 +1072,17 @@ def process_columns():
         balance_position = request.form.get('balance_position', type=int)
         credit_position = request.form.get('credit_position', type=int)
         
+        # Validate column positions
         if not balance_position or not credit_position:
             flash('Please specify both Balance and Credit column positions.', 'error')
+            return redirect(url_for('index'))
+            
+        if balance_position < 1 or credit_position < 1:
+            flash('Column positions must be 1 or greater.', 'error')
+            return redirect(url_for('index'))
+            
+        if balance_position == credit_position:
+            flash('Balance and Credit columns cannot be the same position.', 'error')
             return redirect(url_for('index'))
         
         file_path = session['pdf_file_path']
