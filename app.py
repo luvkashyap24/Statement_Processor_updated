@@ -3,7 +3,7 @@ import sqlite3
 import pdfplumber
 import pandas as pd
 from datetime import datetime, timedelta
-from flask import Flask, request, render_template, redirect, url_for, flash, jsonify
+from flask import Flask, request, render_template, redirect, url_for, flash, jsonify, session
 from werkzeug.utils import secure_filename
 import tempfile
 import re
