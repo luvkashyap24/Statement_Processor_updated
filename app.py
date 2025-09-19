@@ -560,9 +560,8 @@ def parse_transaction_line(line, transaction_type='balance'):
         return None
 
 def parse_date_string(date_str):
-    """Parse various date formats into a datetime object with smart format detection."""
+    """Parse various date formats into a datetime object with DD/MM/YYYY priority."""
     date_str = date_str.strip()
-    print(f"DEBUG: Parsing date string: '{date_str}'")
     
     # First try unambiguous formats
     unambiguous_formats = [
@@ -573,40 +572,27 @@ def parse_date_string(date_str):
     
     for fmt in unambiguous_formats:
         try:
-            parsed = datetime.strptime(date_str, fmt).date()
-            print(f"DEBUG: Parsed '{date_str}' as {parsed} using format {fmt}")
-            return parsed
+            return datetime.strptime(date_str, fmt).date()
         except ValueError:
             continue
     
-    # For ambiguous DD/MM/YYYY vs MM/DD/YYYY formats, use smart detection
+    # For DD/MM/YYYY and MM/DD/YYYY formats - prioritize DD/MM/YYYY (international standard)
     if '/' in date_str or '-' in date_str:
         parts = date_str.replace('-', '/').split('/')
         if len(parts) == 3 and all(part.isdigit() for part in parts):
             first_num, second_num, year = parts
             first_num, second_num, year = int(first_num), int(second_num), int(year)
             
-            print(f"DEBUG: Date parts: {first_num}/{second_num}/{year}")
-            
             # Convert 2-digit years to 4-digit
             if year < 100:
                 year = 2000 + year if year < 50 else 1900 + year
             
-            # FORCE DD/MM/YYYY format for bank statements (international standard)
-            # This assumes: first_num = day, second_num = month
+            # FORCE DD/MM/YYYY format (first_num = day, second_num = month)
             try:
-                if second_num > 12:
-                    print(f"DEBUG: Month {second_num} > 12, invalid date")
+                if second_num > 12 or first_num > 31:
                     return None
-                if first_num > 31:
-                    print(f"DEBUG: Day {first_num} > 31, invalid date")
-                    return None
-                    
-                parsed = datetime(year, second_num, first_num).date()
-                print(f"DEBUG: Parsed '{date_str}' as {parsed} using DD/MM/YYYY format")
-                return parsed
-            except ValueError as e:
-                print(f"DEBUG: Failed to parse {first_num}/{second_num}/{year} as DD/MM/YYYY: {e}")
+                return datetime(year, second_num, first_num).date()
+            except ValueError:
                 return None
     
     # Fall back to explicit DD/MM format only
@@ -617,13 +603,10 @@ def parse_date_string(date_str):
     
     for fmt in fallback_formats:
         try:
-            parsed = datetime.strptime(date_str, fmt).date()
-            print(f"DEBUG: Parsed '{date_str}' as {parsed} using fallback format {fmt}")
-            return parsed
+            return datetime.strptime(date_str, fmt).date()
         except ValueError:
             continue
     
-    print(f"DEBUG: Failed to parse date string: '{date_str}'")
     return None
 
 def parse_balance_string(balance_str):
