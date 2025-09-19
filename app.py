@@ -121,9 +121,17 @@ def parse_row_with_positions(row, balance_position, credit_position, transaction
         if not row or len(row) < max(balance_position, credit_position):
             return None
             
-        # Try to find date in first column
-        date_str = str(row[0]).strip() if row[0] else ""
-        parsed_date = parse_date_string(date_str)
+        # Try to find date in any column (not just first)
+        parsed_date = None
+        date_column_idx = None
+        for i, cell in enumerate(row):
+            if cell:
+                date_str = str(cell).strip()
+                parsed_date = parse_date_string(date_str)
+                if parsed_date:
+                    date_column_idx = i
+                    break
+        
         if not parsed_date:
             return None
         
@@ -136,8 +144,8 @@ def parse_row_with_positions(row, balance_position, credit_position, transaction
         if balance_idx < 0 or credit_idx < 0:
             return None
         
-        # Build description excluding date column (0) and amount columns
-        excluded_indices = {0, balance_idx, credit_idx}
+        # Build description excluding date column and amount columns
+        excluded_indices = {date_column_idx, balance_idx, credit_idx}
         description_parts = []
         for i, cell in enumerate(row):
             if i not in excluded_indices and cell and str(cell).strip():
