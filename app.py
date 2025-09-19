@@ -83,8 +83,9 @@ def parse_pdf_content_with_positions(file_path, balance_position, credit_positio
                 tables = page.extract_tables()
                 if tables:
                     for table in tables:
-                        if len(table) > 1:  # Must have header and data rows
-                            for row in table[1:]:  # Skip header row
+                        if len(table) > 0:  # Must have at least one row
+                            # Process all rows - don't assume first row is header
+                            for row in table:
                                 if row and len(row) >= max(balance_position, credit_position):
                                     parsed_balance = parse_row_with_positions(row, balance_position, credit_position, 'balance')
                                     if parsed_balance:
@@ -902,7 +903,7 @@ def get_pdf_sample_data(file_path):
                 tables = page.extract_tables()
                 if tables:
                     for table in tables:
-                        if len(table) > 1:  # Must have header and data rows
+                        if len(table) > 0:  # Must have at least one row
                             # Get first few rows as sample
                             sample_rows = table[:5]  # Show first 5 rows
                             return {
