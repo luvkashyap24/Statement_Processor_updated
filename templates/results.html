@@ -483,14 +483,6 @@
                         <a href="/" class="btn btn-modern btn-primary-modern">
                             <i class="fas fa-upload me-2"></i>Upload New PDF
                         </a>
-                        {% if balance_records %}
-                        <form method="post" action="/clear_data" class="d-inline" 
-                              onsubmit="return confirm('Are you sure you want to clear all data? This action cannot be undone.');">
-                            <button type="submit" class="btn btn-modern btn-danger-modern">
-                                <i class="fas fa-trash-alt me-2"></i>Clear All Data
-                            </button>
-                        </form>
-                        {% endif %}
                     </div>
                 </div>
 

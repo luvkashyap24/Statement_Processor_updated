@@ -1056,7 +1056,19 @@ def get_all_balance_records():
 
 @app.route('/')
 def index():
-    """Main page with upload form."""
+    """Main page with upload form. Automatically clears previous data."""
+    # Automatically clear all previous data when accessing home page
+    try:
+        conn = sqlite3.connect(DATABASE_PATH)
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM balance_records')
+        cursor.execute('DELETE FROM credit_records')
+        conn.commit()
+        conn.close()
+        print("Previous data automatically cleared")
+    except Exception as e:
+        print(f"Error clearing data: {str(e)}")
+    
     return render_template('index.html')
 
 @app.route('/upload', methods=['POST'])
