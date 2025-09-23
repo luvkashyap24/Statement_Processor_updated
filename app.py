@@ -99,12 +99,17 @@ def parse_pdf_content_with_positions(file_path, balance_position, credit_positio
         print(f"Error parsing PDF: {str(e)}")
         return {'balance': [], 'credit': []}
     
-    # Remove duplicates and sort by date for both transaction types
+    # Remove only truly identical duplicates and sort by date for both transaction types
     def remove_duplicates_and_sort(transactions):
         unique_transactions = []
         seen = set()
         for transaction in transactions:
-            key = (transaction['date'], transaction.get('balance', transaction.get('credit_amount', 0)))
+            # Include description to distinguish between multiple transactions with same amount/date
+            key = (
+                transaction['date'], 
+                transaction.get('balance', transaction.get('credit_amount', 0)),
+                transaction.get('description', '')[:50]  # First 50 chars of description to distinguish
+            )
             if key not in seen:
                 seen.add(key)
                 unique_transactions.append(transaction)
@@ -239,12 +244,17 @@ def parse_pdf_content(file_path):
         print(f"Error parsing PDF: {str(e)}")
         return {'balance': [], 'credit': []}
     
-    # Remove duplicates and sort by date for both transaction types
+    # Remove only truly identical duplicates and sort by date for both transaction types
     def remove_duplicates_and_sort(transactions):
         unique_transactions = []
         seen = set()
         for transaction in transactions:
-            key = (transaction['date'], transaction.get('balance', transaction.get('credit_amount', 0)))
+            # Include description to distinguish between multiple transactions with same amount/date
+            key = (
+                transaction['date'], 
+                transaction.get('balance', transaction.get('credit_amount', 0)),
+                transaction.get('description', '')[:50]  # First 50 chars of description to distinguish
+            )
             if key not in seen:
                 seen.add(key)
                 unique_transactions.append(transaction)
